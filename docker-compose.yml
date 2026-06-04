@@ -1,0 +1,21 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campus-club-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: campus_club_system
+      MYSQL_USER: club_admin
+      MYSQL_PASSWORD: club_password
+      MYSQL_ROOT_PASSWORD: root_password
+    ports:
+      - "3307:3306"
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - campus_club_mysql_data:/var/lib/mysql
+
+volumes:
+  campus_club_mysql_data:

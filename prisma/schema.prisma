@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TEACHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum StudentStatus {
+  ACTIVE
+  GRADUATED
+  SUSPENDED
+}
+
+enum ClubStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum MemberRole {
+  PRESIDENT
+  VICE_PRESIDENT
+  OFFICER
+  MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ActivityStatus {
+  DRAFT
+  PUBLISHED
+  FINISHED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  CANCELLED
+}
+
+enum FundType {
+  INCOME
+  EXPENSE
+}
+
+enum FundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  name         String
+  role         UserRole @default(ADMIN)
+  createdAt    DateTime @default(now())
+}
+
+model Student {
+  id            Int            @id @default(autoincrement())
+  studentNo     String         @unique
+  name          String
+  gender        Gender
+  grade         String
+  major         String
+  phone         String?
+  email         String?        @unique
+  status        StudentStatus  @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  applications  Application[]
+  memberships   Membership[]
+  registrations Registration[]
+}
+
+model Club {
+  id               Int               @id @default(autoincrement())
+  name             String            @unique
+  category         String
+  adviser          String
+  description      String            @db.Text
+  foundedAt        DateTime?
+  status           ClubStatus        @default(ACTIVE)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  activities       Activity[]
+  announcements    Announcement[]
+  applications     Application[]
+  fundTransactions FundTransaction[]
+  memberships      Membership[]
+}
+
+model Membership {
+  id        Int              @id @default(autoincrement())
+  studentId Int
+  clubId    Int
+  role      MemberRole       @default(MEMBER)
+  status    MembershipStatus @default(ACTIVE)
+  joinedAt  DateTime         @default(now())
+  club      Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, clubId])
+  @@index([clubId])
+}
+
+model Application {
+  id         Int               @id @default(autoincrement())
+  studentId  Int
+  clubId     Int
+  reason     String            @db.Text
+  status     ApplicationStatus @default(PENDING)
+  reviewer   String?
+  reviewedAt DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  club       Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  student    Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([clubId])
+  @@index([studentId])
+}
+
+model Activity {
+  id            Int            @id @default(autoincrement())
+  clubId        Int
+  title         String
+  location      String
+  description   String         @db.Text
+  startTime     DateTime
+  endTime       DateTime
+  capacity      Int
+  status        ActivityStatus @default(DRAFT)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  club          Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  registrations Registration[]
+
+  @@index([clubId])
+  @@index([startTime])
+}
+
+model Registration {
+  id           Int                @id @default(autoincrement())
+  activityId   Int
+  studentId    Int
+  status       RegistrationStatus @default(PENDING)
+  notes        String?
+  registeredAt DateTime           @default(now())
+  activity     Activity           @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  student      Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([activityId, studentId])
+  @@index([studentId])
+}
+
+model FundTransaction {
+  id          Int        @id @default(autoincrement())
+  clubId      Int
+  type        FundType
+  amount      Decimal    @db.Decimal(10, 2)
+  category    String
+  description String
+  status      FundStatus @default(PENDING)
+  occurredAt  DateTime
+  approvedBy  String?
+  createdAt   DateTime   @default(now())
+  club        Club       @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@index([clubId])
+  @@index([occurredAt])
+}
+
+model Announcement {
+  id          Int      @id @default(autoincrement())
+  clubId      Int?
+  title       String
+  content     String   @db.Text
+  pinned      Boolean  @default(false)
+  createdBy   String
+  publishedAt DateTime
+  createdAt   DateTime @default(now())
+  club        Club?    @relation(fields: [clubId], references: [id], onDelete: SetNull)
+
+  @@index([clubId])
+  @@index([publishedAt])
+}

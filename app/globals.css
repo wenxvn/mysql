@@ -3,24 +3,154 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --muted: #f7f7f8;
+  --line: #d9d9df;
+  --accent: #e4002b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-sans: "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+  --font-mono: "Courier New", monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: #e4002b;
+  color: #ffffff;
+}
+
+.assistant-markdown {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.assistant-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.assistant-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+.assistant-markdown h1,
+.assistant-markdown h2,
+.assistant-markdown h3 {
+  margin: 12px 0 8px;
+  border-bottom: 1px solid #d9d9df;
+  padding-bottom: 6px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.assistant-markdown h1 {
+  font-size: 18px;
+}
+
+.assistant-markdown h2 {
+  font-size: 16px;
+}
+
+.assistant-markdown h3 {
+  font-size: 15px;
+}
+
+.assistant-markdown p {
+  margin: 8px 0;
+}
+
+.assistant-markdown ul,
+.assistant-markdown ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.assistant-markdown li {
+  margin: 4px 0;
+}
+
+.assistant-markdown strong {
+  font-weight: 700;
+}
+
+.assistant-markdown a {
+  color: #e4002b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.assistant-markdown blockquote {
+  margin: 10px 0;
+  border-left: 3px solid #e4002b;
+  background: #f7f7f8;
+  padding: 8px 12px;
+  color: #444444;
+}
+
+.assistant-markdown code {
+  border: 1px solid #d9d9df;
+  background: #f7f7f8;
+  padding: 1px 5px;
+  font-family: "Courier New", monospace;
+  font-size: 0.92em;
+}
+
+.assistant-markdown pre {
+  margin: 10px 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #d9d9df;
+  background: #171717;
+  padding: 12px;
+  color: #ffffff;
+}
+
+.assistant-markdown pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.assistant-markdown table {
+  margin: 10px 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.assistant-markdown th,
+.assistant-markdown td {
+  border: 1px solid #d9d9df;
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.assistant-markdown th {
+  background: #f7f7f8;
+  font-weight: 700;
 }
