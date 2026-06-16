@@ -18,8 +18,10 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import { logoutAction } from "@/lib/actions";
 import { Button } from "@/components/ui";
+import { getRoleLabel } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -36,6 +38,17 @@ const navItems = [
   { href: "/assistant", label: "智能助手", icon: Bot },
 ];
 
+function LogoutButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button type="submit" variant="outline" size="sm" disabled={pending} aria-busy={pending}>
+      <LogOut className="h-4 w-4" />
+      {pending ? "退出中..." : "退出"}
+    </Button>
+  );
+}
+
 export function AppShell({
   user,
   children,
@@ -44,6 +57,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const roleLabel = getRoleLabel(user.role);
 
   return (
     <div className="min-h-screen bg-[#F7F7F8] bg-[linear-gradient(90deg,#D9D9DF_1px,transparent_1px),linear-gradient(#D9D9DF_1px,transparent_1px)] bg-[length:64px_64px] text-[#171717]">
@@ -90,15 +104,15 @@ export function AppShell({
             <span className="text-sm font-medium">本地后台 · localhost</span>
           </div>
           <div className="flex items-center gap-3">
+            <span className="inline-flex h-7 items-center rounded-[4px] border border-[#D9D9DF] bg-[#F7F7F8] px-2 text-xs font-medium text-[#333]">
+              {roleLabel}
+            </span>
             <div className="hidden text-right sm:block">
               <div className="text-sm font-medium">{user.name}</div>
               <div className="text-xs text-[#666]">{user.username}</div>
             </div>
             <form action={logoutAction}>
-              <Button type="submit" variant="outline" size="sm">
-                <LogOut className="h-4 w-4" />
-                退出
-              </Button>
+              <LogoutButton />
             </form>
           </div>
         </header>

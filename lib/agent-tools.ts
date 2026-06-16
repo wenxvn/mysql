@@ -25,9 +25,9 @@ export async function getAssistantGuide(): Promise<AgentPayload> {
     tool: "getAssistantGuide",
     title: "智能助手使用说明",
     metrics: [
-      { label: "安全工具", value: 10 },
-      { label: "SQL 执行", value: "不开放" },
-      { label: "回答方式", value: "流式输出" },
+      { label: "可查模块", value: 10 },
+      { label: "常用问题", value: 5 },
+      { label: "回答方式", value: "实时生成" },
     ],
     rows: [
       { 可问问题: "查询成员人数最多的社团", 说明: "返回社团成员排行和规模判断" },
@@ -36,8 +36,7 @@ export async function getAssistantGuide(): Promise<AgentPayload> {
       { 可问问题: "分析社团经费使用情况", 说明: "返回收入、支出、余额和支出占比" },
       { 可问问题: "生成社团运营总结", 说明: "生成适合写入报告的文字总结" },
     ],
-    narrative:
-      "你好，我可以帮你查询社团数据、统计活动报名、分析经费、生成运营总结和给出管理建议。为了安全，我只调用固定工具函数获取数据上下文，不会执行任意 SQL，最终回答由 MiMo API 生成。",
+    narrative: "你好，我可以帮你查询社团数据、统计活动报名、分析经费、生成运营总结和给出管理建议。",
   });
 }
 

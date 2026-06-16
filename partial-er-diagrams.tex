@@ -1,0 +1,273 @@
+\documentclass[UTF8]{ctexart}
+\usepackage[paperwidth=16cm,paperheight=10cm,margin=0.5cm]{geometry}
+\usepackage{tikz}
+\usetikzlibrary{backgrounds,shapes.geometric}
+
+\pagestyle{empty}
+
+\tikzset{
+  entity/.style={
+    draw,
+    rectangle,
+    minimum width=1.45cm,
+    minimum height=0.62cm,
+    align=center,
+    font=\small,
+    fill=white
+  },
+  attr/.style={
+    draw,
+    ellipse,
+    minimum width=1.35cm,
+    minimum height=0.48cm,
+    align=center,
+    font=\scriptsize,
+    fill=white,
+    inner sep=1pt
+  },
+  line/.style={line width=0.45pt}
+}
+
+\newcommand{\titlebelow}[1]{\node[font=\large\bfseries] at (0,-2.75) {#1};}
+
+\begin{document}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {用户};
+  \node[attr] (l1) at (-3.05,1.80) {用户编号};
+  \node[attr] (l2) at (-3.15,0.95) {用户名};
+  \node[attr] (l3) at (-3.15,0.10) {密码哈希};
+  \node[attr] (r1) at (3.05,1.35) {姓名};
+  \node[attr] (r2) at (3.15,0.50) {角色};
+  \node[attr] (r3) at (3.05,-0.35) {创建时间};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-1 用户 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {学生};
+  \node[attr] (l1) at (-3.05,2.00) {学生编号};
+  \node[attr] (l2) at (-3.15,1.20) {学号};
+  \node[attr] (l3) at (-3.15,0.40) {姓名};
+  \node[attr] (l4) at (-3.15,-0.40) {性别};
+  \node[attr] (l5) at (-3.05,-1.20) {年级};
+  \node[attr] (r1) at (3.05,2.00) {专业};
+  \node[attr] (r2) at (3.15,1.20) {电话};
+  \node[attr] (r3) at (3.15,0.40) {邮箱};
+  \node[attr] (r4) at (3.15,-0.40) {学籍状态};
+  \node[attr] (r5) at (3.05,-1.20) {创建时间};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.west) -- (l4.east);
+    \draw[line] (e.west) -- (l5.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+    \draw[line] (e.east) -- (r4.west);
+    \draw[line] (e.east) -- (r5.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-2 学生 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {社团};
+  \node[attr] (l1) at (-3.05,2.00) {社团编号};
+  \node[attr] (l2) at (-3.15,1.20) {社团名称};
+  \node[attr] (l3) at (-3.15,0.40) {类别};
+  \node[attr] (l4) at (-3.15,-0.40) {指导老师};
+  \node[attr] (r1) at (3.05,1.60) {简介};
+  \node[attr] (r2) at (3.15,0.80) {成立日期};
+  \node[attr] (r3) at (3.15,0.00) {社团状态};
+  \node[attr] (r4) at (3.05,-0.80) {创建时间};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.west) -- (l4.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+    \draw[line] (e.east) -- (r4.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-3 社团 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {成员记录};
+  \node[attr] (l1) at (-3.05,1.80) {成员编号};
+  \node[attr] (l2) at (-3.15,0.95) {学生编号};
+  \node[attr] (l3) at (-3.15,0.10) {社团编号};
+  \node[attr] (r1) at (3.05,1.35) {成员角色};
+  \node[attr] (r2) at (3.15,0.50) {在社状态};
+  \node[attr] (r3) at (3.05,-0.35) {加入日期};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-4 成员记录 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {入社申请};
+  \node[attr] (l1) at (-3.05,2.00) {申请编号};
+  \node[attr] (l2) at (-3.15,1.20) {学生编号};
+  \node[attr] (l3) at (-3.15,0.40) {社团编号};
+  \node[attr] (l4) at (-3.15,-0.40) {申请理由};
+  \node[attr] (r1) at (3.05,1.60) {审核状态};
+  \node[attr] (r2) at (3.15,0.80) {审核人};
+  \node[attr] (r3) at (3.15,0.00) {审核时间};
+  \node[attr] (r4) at (3.05,-0.80) {提交时间};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.west) -- (l4.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+    \draw[line] (e.east) -- (r4.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-5 入社申请 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {活动};
+  \node[attr] (l1) at (-3.05,2.00) {活动编号};
+  \node[attr] (l2) at (-3.15,1.20) {社团编号};
+  \node[attr] (l3) at (-3.15,0.40) {活动名称};
+  \node[attr] (l4) at (-3.15,-0.40) {活动地点};
+  \node[attr] (r1) at (3.05,2.00) {活动说明};
+  \node[attr] (r2) at (3.15,1.20) {开始时间};
+  \node[attr] (r3) at (3.15,0.40) {结束时间};
+  \node[attr] (r4) at (3.15,-0.40) {容量};
+  \node[attr] (r5) at (3.05,-1.20) {活动状态};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.west) -- (l4.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+    \draw[line] (e.east) -- (r4.west);
+    \draw[line] (e.east) -- (r5.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-6 活动 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {活动报名};
+  \node[attr] (l1) at (-3.05,1.80) {报名编号};
+  \node[attr] (l2) at (-3.15,0.95) {活动编号};
+  \node[attr] (l3) at (-3.15,0.10) {学生编号};
+  \node[attr] (r1) at (3.05,1.35) {报名状态};
+  \node[attr] (r2) at (3.15,0.50) {备注};
+  \node[attr] (r3) at (3.05,-0.35) {报名时间};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-7 活动报名 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {经费记录};
+  \node[attr] (l1) at (-3.05,2.00) {经费编号};
+  \node[attr] (l2) at (-3.15,1.20) {社团编号};
+  \node[attr] (l3) at (-3.15,0.40) {收支类型};
+  \node[attr] (l4) at (-3.15,-0.40) {金额};
+  \node[attr] (l5) at (-3.05,-1.20) {类别};
+  \node[attr] (r1) at (3.05,1.60) {说明};
+  \node[attr] (r2) at (3.15,0.80) {审核状态};
+  \node[attr] (r3) at (3.15,0.00) {发生日期};
+  \node[attr] (r4) at (3.05,-0.80) {审批人};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.west) -- (l4.east);
+    \draw[line] (e.west) -- (l5.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+    \draw[line] (e.east) -- (r4.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-8 经费记录 E-R 图}
+\end{tikzpicture}
+\end{center}
+\newpage
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \useasboundingbox (-5.0,-3.05) rectangle (5.0,2.75);
+  \node[entity] (e) at (0,0) {公告};
+  \node[attr] (l1) at (-3.05,2.00) {公告编号};
+  \node[attr] (l2) at (-3.15,1.20) {社团编号};
+  \node[attr] (l3) at (-3.15,0.40) {标题};
+  \node[attr] (l4) at (-3.15,-0.40) {内容};
+  \node[attr] (r1) at (3.05,1.60) {是否置顶};
+  \node[attr] (r2) at (3.15,0.80) {发布人};
+  \node[attr] (r3) at (3.15,0.00) {发布时间};
+  \node[attr] (r4) at (3.05,-0.80) {创建时间};
+  \begin{pgfonlayer}{background}
+    \draw[line] (e.west) -- (l1.east);
+    \draw[line] (e.west) -- (l2.east);
+    \draw[line] (e.west) -- (l3.east);
+    \draw[line] (e.west) -- (l4.east);
+    \draw[line] (e.east) -- (r1.west);
+    \draw[line] (e.east) -- (r2.west);
+    \draw[line] (e.east) -- (r3.west);
+    \draw[line] (e.east) -- (r4.west);
+  \end{pgfonlayer}
+  \titlebelow{图 4-9 公告 E-R 图}
+\end{tikzpicture}
+\end{center}
+
+\end{document}

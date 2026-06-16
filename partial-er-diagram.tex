@@ -1,0 +1,64 @@
+\documentclass[border=8pt]{standalone}
+\usepackage[UTF8]{ctex}
+\usepackage{tikz}
+\usetikzlibrary{backgrounds,positioning,shapes.geometric}
+
+\pagestyle{empty}
+
+\tikzset{
+  entity/.style={
+    draw,
+    rectangle,
+    minimum width=1.45cm,
+    minimum height=0.62cm,
+    align=center,
+    font=\small,
+    fill=white
+  },
+  attr/.style={
+    draw,
+    ellipse,
+    minimum width=1.30cm,
+    minimum height=0.48cm,
+    align=center,
+    font=\scriptsize,
+    fill=white,
+    inner sep=1pt
+  },
+  line/.style={line width=0.45pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % 分 E-R 图：学生实体及其属性
+  \node[entity] (student) at (0,0) {学生};
+
+  \node[attr] (id) at (-3.00, 2.05) {学生编号};
+  \node[attr] (studentNo) at (-3.15, 1.25) {学号};
+  \node[attr] (name) at (-3.15, 0.45) {姓名};
+  \node[attr] (gender) at (-3.15, -0.35) {性别};
+  \node[attr] (grade) at (-3.00, -1.15) {年级};
+
+  \node[attr] (major) at (3.00, 2.05) {专业};
+  \node[attr] (phone) at (3.15, 1.25) {电话};
+  \node[attr] (email) at (3.15, 0.45) {邮箱};
+  \node[attr] (status) at (3.15, -0.35) {学籍状态};
+  \node[attr] (created) at (3.00, -1.15) {创建时间};
+
+  \begin{pgfonlayer}{background}
+    \draw[line] (student.west) -- (id.east);
+    \draw[line] (student.west) -- (studentNo.east);
+    \draw[line] (student.west) -- (name.east);
+    \draw[line] (student.west) -- (gender.east);
+    \draw[line] (student.west) -- (grade.east);
+
+    \draw[line] (student.east) -- (major.west);
+    \draw[line] (student.east) -- (phone.west);
+    \draw[line] (student.east) -- (email.west);
+    \draw[line] (student.east) -- (status.west);
+    \draw[line] (student.east) -- (created.west);
+  \end{pgfonlayer}
+
+  \node[font=\large\bfseries] at (0,-2.35) {图 4 学生 E-R 图};
+\end{tikzpicture}
+\end{document}

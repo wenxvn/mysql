@@ -1,6 +1,7 @@
 import { CalendarDays, ClipboardCheck, School, UserRound, Users, WalletCards } from "lucide-react";
 import { DatabaseNotice, DataPanel, PageHeader, StatCard, TableShell, Badge } from "@/components/ui";
 import { MemberRankingChart } from "@/components/charts";
+import { requireCanView } from "@/lib/auth";
 import { getDashboardData } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
 import { applicationStatusText, formatDateTime, formatMoney } from "@/lib/format";
@@ -8,6 +9,7 @@ import { applicationStatusText, formatDateTime, formatMoney } from "@/lib/format
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
+  await requireCanView("dashboard");
   const result = await safeDb(getDashboardData);
 
   if (!result.ok) {

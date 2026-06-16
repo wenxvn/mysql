@@ -1,5 +1,6 @@
 import { ClubStatsChart, StatusPieChart } from "@/components/charts";
 import { Badge, DatabaseNotice, DataPanel, PageHeader, StatCard, TableShell } from "@/components/ui";
+import { requireCanView } from "@/lib/auth";
 import { activityStatusText, formatMoney } from "@/lib/format";
 import { getReportsData } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
@@ -7,6 +8,7 @@ import { safeDb } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
+  await requireCanView("reports");
   const result = await safeDb(getReportsData);
 
   if (!result.ok) {

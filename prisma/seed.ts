@@ -84,13 +84,26 @@ async function main() {
   await prisma.student.deleteMany();
   await prisma.user.deleteMany();
 
-  await prisma.user.create({
-    data: {
-      username: "admin",
-      passwordHash: await bcrypt.hash("admin123", 10),
-      name: "社团管理老师",
-      role: "ADMIN",
-    },
+  const [adminPasswordHash, teacherPasswordHash] = await Promise.all([
+    bcrypt.hash("admin123", 10),
+    bcrypt.hash("teacher123", 10),
+  ]);
+
+  await prisma.user.createMany({
+    data: [
+      {
+        username: "admin",
+        passwordHash: adminPasswordHash,
+        name: "社团管理老师",
+        role: "ADMIN",
+      },
+      {
+        username: "teacher",
+        passwordHash: teacherPasswordHash,
+        name: "审核演示教师",
+        role: "TEACHER",
+      },
+    ],
   });
 
   await prisma.student.createMany({

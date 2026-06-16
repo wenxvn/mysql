@@ -1,0 +1,107 @@
+\documentclass[border=8pt]{standalone}
+\usepackage[UTF8]{ctex}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,backgrounds,calc,positioning,shapes.multipart}
+
+\pagestyle{empty}
+
+\tikzset{
+  flow/.style={-{Stealth[length=2.2mm,width=1.6mm]}, line width=0.45pt},
+  biflow/.style={<->, >=Stealth, line width=0.45pt},
+  reportflow/.style={-{Stealth[length=2.0mm,width=1.4mm]}, line width=0.4pt, densely dashed},
+  entity/.style={
+    draw,
+    rectangle,
+    minimum width=1.25cm,
+    minimum height=0.86cm,
+    align=center,
+    font=\small,
+    fill=white
+  },
+  process/.style={
+    draw,
+    rectangle split,
+    rectangle split parts=2,
+    rectangle split part align={center,center},
+    minimum width=1.65cm,
+    text width=1.55cm,
+    align=center,
+    font=\small,
+    fill=white,
+    inner sep=2pt
+  },
+  store/.style={
+    draw,
+    rectangle split,
+    rectangle split horizontal,
+    rectangle split parts=2,
+    rectangle split part align={center,center},
+    minimum height=0.54cm,
+    align=center,
+    font=\small,
+    fill=white,
+    inner sep=2pt
+  },
+  note/.style={font=\scriptsize, fill=white, inner sep=1pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % 外部实体
+  \node[entity] (admin) at (-6.20, 0.85) {管理员};
+  \node[entity] (teacher) at (5.95, 2.35) {教师};
+  \node[entity] (student) at (5.95, -0.75) {学生};
+
+  % 数据处理过程
+  \node[process] (p1) at (-3.85, 3.20) {1\nodepart{two}登录与\\权限校验};
+  \node[process] (p2) at (-3.85, 1.25) {2\nodepart{two}基础信息\\管理};
+  \node[process] (p3) at (-3.85, -0.75) {3\nodepart{two}入社申请\\审核};
+  \node[process] (p4) at (1.05, 1.25) {4\nodepart{two}活动报名\\管理};
+  \node[process] (p5) at (1.05, -0.75) {5\nodepart{two}经费公告\\管理};
+  \node[process] (p6) at (-1.05, -2.85) {6\nodepart{two}统计分析\\输出};
+
+  % 数据存储
+  \node[store] (d1) at (-1.35, 3.20) {D1\nodepart{two}用户信息};
+  \node[store] (d2) at (-1.35, 1.85) {D2\nodepart{two}学生信息};
+  \node[store] (d3) at (-1.35, 1.05) {D3\nodepart{two}社团信息};
+  \node[store] (d4) at (-1.35, 0.25) {D4\nodepart{two}成员信息};
+  \node[store] (d5) at (-1.35, -0.75) {D5\nodepart{two}入社申请信息};
+  \node[store] (d6) at (3.55, 1.25) {D6\nodepart{two}活动与报名信息};
+  \node[store] (d7) at (3.55, -0.75) {D7\nodepart{two}经费与公告信息};
+  \node[store] (d8) at (1.70, -2.85) {D8\nodepart{two}统计报表信息};
+
+  \begin{pgfonlayer}{background}
+  % 角色到处理过程
+  \draw[flow] (admin.north east) |- (p1.west);
+  \draw[flow] (admin.east) -- (p2.west);
+  \draw[flow] (admin.south east) |- (p5.west);
+  \draw[flow] (teacher.west) |- (p3.east);
+  \draw[flow] (teacher.west) |- (p4.east);
+  \draw[flow] (teacher.south west) |- (p5.east);
+  \draw[flow] (student.north west) |- (p3.east);
+  \draw[flow] (student.west) |- (p4.east);
+
+  % 基础数据
+  \draw[biflow] (p1.east) -- (d1.west);
+  \draw[biflow] (p2.east) -- (d2.west);
+  \draw[biflow] (p2.east) -- (d3.west);
+  \draw[biflow] (p2.east) -- (d4.west);
+
+  % 业务处理数据
+  \draw[biflow] (p3.east) -- (d5.west);
+  \draw[flow] (p3.north east) |- (d4.east);
+  \draw[biflow] (p4.east) -- (d6.west);
+  \draw[biflow] (p5.east) -- (d7.west);
+  \draw[flow] (p5.east) |- (student.south west);
+
+  % 统计汇总
+  \draw[reportflow] (d4.south) |- (p6.west);
+  \draw[reportflow] (d5.south) |- (p6.west);
+  \draw[reportflow] (d6.south) |- (p6.east);
+  \draw[reportflow] (d7.south) |- (p6.east);
+  \draw[biflow] (p6.east) -- (d8.west);
+  \draw[flow] (p6.west) -| (admin.south);
+  \draw[flow] (d8.north east) -| (teacher.south);
+  \end{pgfonlayer}
+\end{tikzpicture}
+\end{document}

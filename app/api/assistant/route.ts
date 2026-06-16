@@ -1,11 +1,25 @@
 import { resolveAgentTool, type AgentPayload } from "@/lib/agent-tools";
+import { getCurrentUser } from "@/lib/auth";
+import { canView } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 const encoder = new TextEncoder();
+const sseHeaders = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-cache, no-transform",
+  Connection: "keep-alive",
+};
 
 function sse(event: string, data: unknown) {
   return encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function sseResponse(event: string, data: unknown, status = 200) {
+  return new Response(sse(event, data), {
+    status,
+    headers: sseHeaders,
+  });
 }
 
 function getModelConfig() {
@@ -105,8 +119,18 @@ async function streamCompatibleModel(
 }
 
 export async function POST(request: Request) {
-  const { message } = await request.json();
-  const normalizedMessage = String(message ?? "").trim();
+  const user = await getCurrentUser();
+  if (!user || !canView(user, "assistant")) {
+    return sseResponse("error", { message: "Unauthorized." }, 401);
+  }
+
+  let normalizedMessage = "";
+  try {
+    const body = (await request.json()) as { message?: unknown };
+    normalizedMessage = String(body?.message ?? "").trim();
+  } catch {
+    return sseResponse("error", { message: "Invalid request." }, 400);
+  }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -117,13 +141,17 @@ export async function POST(request: Request) {
           return;
         }
 
+        controller.enqueue(sse("progress", { message: "正在理解你的问题" }));
+        controller.enqueue(sse("progress", { message: "正在匹配相关业务数据" }));
         const payload = await resolveAgentTool(normalizedMessage);
+        controller.enqueue(sse("progress", { message: "已获取相关业务数据" }));
         controller.enqueue(sse("meta", { payload }));
+        controller.enqueue(sse("progress", { message: "正在生成回答" }));
         await streamCompatibleModel(controller, normalizedMessage, payload);
         controller.enqueue(sse("done", { ok: true }));
       } catch (error) {
-        const message = error instanceof Error ? error.message : "智能助手处理失败";
-        controller.enqueue(sse("error", { message }));
+        console.error("Assistant route failed", error);
+        controller.enqueue(sse("error", { message: "Assistant request failed." }));
       } finally {
         controller.close();
       }
@@ -131,10 +159,6 @@ export async function POST(request: Request) {
   });
 
   return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-    },
+    headers: sseHeaders,
   });
 }

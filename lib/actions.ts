@@ -1,335 +1,587 @@
-"use server";
+﻿"use server";
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ActionError, runAction, runFormAction } from "@/lib/action-errors";
+import { clearSessionCookie, requireCanManage, setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { sessionCookieName } from "@/lib/auth";
-import { emptyToNull, requiredString } from "@/lib/utils";
-import type {
-  ActivityStatus,
-  ApplicationStatus,
-  ClubStatus,
-  FundStatus,
-  FundType,
-  Gender,
-  MemberRole,
-  MembershipStatus,
-  RegistrationStatus,
-  StudentStatus,
-} from "@prisma/client";
+import { requiredString } from "@/lib/utils";
+import {
+  activityFormSchema,
+  announcementFormSchema,
+  applicationFormSchema,
+  applicationReviewFormSchema,
+  clubFormSchema,
+  deleteFormSchema,
+  fundFormSchema,
+  fundReviewFormSchema,
+  membershipFormSchema,
+  parseFormData,
+  registrationFormSchema,
+  registrationReviewFormSchema,
+  studentFormSchema,
+} from "@/lib/validation";
+import type { Prisma } from "@prisma/client";
 
-function idFrom(formData: FormData) {
-  const id = Number(formData.get("id"));
-  return Number.isInteger(id) && id > 0 ? id : null;
+const DEFAULT_REVIEWER = "社团管理老师";
+
+type TransactionClient = Prisma.TransactionClient;
+type ApplicationMembershipState = {
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  studentId: number;
+  clubId: number;
+};
+
+function revalidate(paths: string[]) {
+  for (const path of paths) {
+    revalidatePath(path);
+  }
 }
 
-function numberFrom(formData: FormData, name: string, fallback = 0) {
-  const value = Number(formData.get(name));
-  return Number.isFinite(value) ? value : fallback;
+async function assertClubExists(tx: TransactionClient, clubId: number) {
+  const club = await tx.club.findUnique({ where: { id: clubId }, select: { id: true } });
+  if (!club) {
+    throw new ActionError("社团不存在，请刷新后重试。");
+  }
 }
 
-function dateFrom(formData: FormData, name: string) {
-  const raw = requiredString(formData.get(name));
-  return raw ? new Date(raw) : new Date();
+async function assertStudentAndClubExist(tx: TransactionClient, studentId: number, clubId: number) {
+  const [student, club] = await Promise.all([
+    tx.student.findUnique({ where: { id: studentId }, select: { id: true } }),
+    tx.club.findUnique({ where: { id: clubId }, select: { id: true } }),
+  ]);
+
+  if (!student) {
+    throw new ActionError("学生不存在，请刷新后重试。");
+  }
+
+  if (!club) {
+    throw new ActionError("社团不存在，请刷新后重试。");
+  }
 }
 
-export async function loginAction(formData: FormData) {
+async function syncApplicationMembership(
+  tx: TransactionClient,
+  applicationId: number | undefined,
+  previous: ApplicationMembershipState | null,
+  next: ApplicationMembershipState,
+) {
+  if (next.status === "APPROVED") {
+    await tx.membership.upsert({
+      where: { studentId_clubId: { studentId: next.studentId, clubId: next.clubId } },
+      update: { status: "ACTIVE" },
+      create: {
+        studentId: next.studentId,
+        clubId: next.clubId,
+        role: "MEMBER",
+        status: "ACTIVE",
+        joinedAt: new Date(),
+      },
+    });
+  }
+
+  if (previous?.status !== "APPROVED") {
+    return;
+  }
+
+  const sameApprovedPair =
+    next.status === "APPROVED" && next.studentId === previous.studentId && next.clubId === previous.clubId;
+
+  if (sameApprovedPair) {
+    return;
+  }
+
+  const where: Prisma.ApplicationWhereInput = {
+    studentId: previous.studentId,
+    clubId: previous.clubId,
+    status: "APPROVED",
+  };
+
+  if (applicationId) {
+    where.id = { not: applicationId };
+  }
+
+  const otherApprovedApplications = await tx.application.count({ where });
+  if (otherApprovedApplications === 0) {
+    await tx.membership.updateMany({
+      where: { studentId: previous.studentId, clubId: previous.clubId },
+      data: { status: "INACTIVE" },
+    });
+  }
+}
+
+export type LoginActionState = {
+  success: boolean;
+  message: string | null;
+};
+
+const invalidLoginMessage = "用户名或密码错误，请确认数据库已初始化。";
+
+export async function loginAction(_state: LoginActionState, formData: FormData): Promise<LoginActionState> {
   const username = requiredString(formData.get("username"));
   const password = requiredString(formData.get("password"));
   const user = await prisma.user.findUnique({ where: { username } });
 
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    redirect("/login?error=1");
+    return { success: false, message: invalidLoginMessage };
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(sessionCookieName, String(user.id), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  await setSessionCookie(user.id);
 
   redirect("/dashboard");
 }
 
 export async function logoutAction() {
-  const cookieStore = await cookies();
-  cookieStore.delete(sessionCookieName);
+  await clearSessionCookie();
   redirect("/login");
 }
 
 export async function saveStudent(formData: FormData) {
-  const id = idFrom(formData);
-  const data = {
-    studentNo: requiredString(formData.get("studentNo")),
-    name: requiredString(formData.get("name")),
-    gender: requiredString(formData.get("gender")) as Gender,
-    grade: requiredString(formData.get("grade")),
-    major: requiredString(formData.get("major")),
-    phone: emptyToNull(formData.get("phone")),
-    email: emptyToNull(formData.get("email")),
-    status: requiredString(formData.get("status")) as StudentStatus,
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("student", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(studentFormSchema, formData);
 
-  if (id) {
-    await prisma.student.update({ where: { id }, data });
-  } else {
-    await prisma.student.create({ data });
-  }
+    if (id) {
+      await prisma.student.update({ where: { id }, data });
+    } else {
+      await prisma.student.create({ data });
+    }
+  });
 
-  revalidatePath("/students");
-  revalidatePath("/dashboard");
+  if (!result.ok) return result;
+
+  revalidate(["/students", "/dashboard"]);
+
+  return result;
 }
 
 export async function deleteStudent(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("student", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.student.delete({ where: { id } });
-  }
-  revalidatePath("/students");
-  revalidatePath("/dashboard");
+  });
+
+  revalidate(["/students", "/dashboard"]);
 }
 
 export async function saveClub(formData: FormData) {
-  const id = idFrom(formData);
-  const foundedAt = emptyToNull(formData.get("foundedAt"));
-  const data = {
-    name: requiredString(formData.get("name")),
-    category: requiredString(formData.get("category")),
-    adviser: requiredString(formData.get("adviser")),
-    description: requiredString(formData.get("description")),
-    foundedAt: foundedAt ? new Date(foundedAt) : null,
-    status: requiredString(formData.get("status")) as ClubStatus,
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("club", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(clubFormSchema, formData);
 
-  if (id) {
-    await prisma.club.update({ where: { id }, data });
-  } else {
-    await prisma.club.create({ data });
-  }
+    if (id) {
+      await prisma.club.update({ where: { id }, data });
+    } else {
+      await prisma.club.create({ data });
+    }
+  });
 
-  revalidatePath("/clubs");
-  revalidatePath("/dashboard");
+  if (!result.ok) return result;
+
+  revalidate(["/clubs", "/dashboard"]);
+
+  return result;
 }
 
 export async function deleteClub(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("club", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.club.delete({ where: { id } });
-  }
-  revalidatePath("/clubs");
-  revalidatePath("/dashboard");
+  });
+
+  revalidate(["/clubs", "/dashboard"]);
 }
 
 export async function saveMembership(formData: FormData) {
-  const id = idFrom(formData);
-  const data = {
-    studentId: numberFrom(formData, "studentId"),
-    clubId: numberFrom(formData, "clubId"),
-    role: requiredString(formData.get("role")) as MemberRole,
-    status: requiredString(formData.get("status")) as MembershipStatus,
-    joinedAt: dateFrom(formData, "joinedAt"),
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("membership", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(membershipFormSchema, formData);
 
-  if (id) {
-    await prisma.membership.update({ where: { id }, data });
-  } else {
-    await prisma.membership.upsert({
-      where: { studentId_clubId: { studentId: data.studentId, clubId: data.clubId } },
-      update: data,
-      create: data,
+    await prisma.$transaction(async (tx) => {
+      await assertStudentAndClubExist(tx, data.studentId, data.clubId);
+
+      if (id) {
+        await tx.membership.update({ where: { id }, data });
+      } else {
+        await tx.membership.upsert({
+          where: { studentId_clubId: { studentId: data.studentId, clubId: data.clubId } },
+          update: data,
+          create: data,
+        });
+      }
     });
-  }
+  });
 
-  revalidatePath("/members");
-  revalidatePath("/dashboard");
+  if (!result.ok) return result;
+
+  revalidate(["/members", "/dashboard"]);
+
+  return result;
 }
 
 export async function deleteMembership(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("membership", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.membership.delete({ where: { id } });
-  }
-  revalidatePath("/members");
-  revalidatePath("/dashboard");
+  });
+
+  revalidate(["/members", "/dashboard"]);
 }
 
 export async function saveApplication(formData: FormData) {
-  const id = idFrom(formData);
-  const status = requiredString(formData.get("status")) as ApplicationStatus;
-  const studentId = numberFrom(formData, "studentId");
-  const clubId = numberFrom(formData, "clubId");
-  const reviewedAt = status === "PENDING" ? null : new Date();
-  const reviewer = status === "PENDING" ? null : emptyToNull(formData.get("reviewer")) ?? "社团管理老师";
-  const data = {
-    studentId,
-    clubId,
-    reason: requiredString(formData.get("reason")),
-    status,
-    reviewer,
-    reviewedAt,
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("application", isUpdate ? "update" : "create");
+    const { id, reviewer: rawReviewer, ...values } = parseFormData(applicationFormSchema, formData);
+    const reviewedAt = values.status === "PENDING" ? null : new Date();
+    const reviewer = values.status === "PENDING" ? null : rawReviewer ?? DEFAULT_REVIEWER;
+    const data = { ...values, reviewer, reviewedAt };
 
-  if (id) {
-    await prisma.application.update({ where: { id }, data });
-  } else {
-    await prisma.application.create({ data });
-  }
+    await prisma.$transaction(async (tx) => {
+      await assertStudentAndClubExist(tx, values.studentId, values.clubId);
 
-  if (status === "APPROVED") {
-    await prisma.membership.upsert({
-      where: { studentId_clubId: { studentId, clubId } },
-      update: { status: "ACTIVE" },
-      create: { studentId, clubId, role: "MEMBER", status: "ACTIVE", joinedAt: new Date() },
+      const previous = id
+        ? await tx.application.findUnique({
+            where: { id },
+            select: { status: true, studentId: true, clubId: true },
+          })
+        : null;
+
+      if (id && !previous) {
+        throw new ActionError("申请记录不存在，请刷新后重试。");
+      }
+
+      if (id) {
+        await tx.application.update({ where: { id }, data });
+      } else {
+        await tx.application.create({ data });
+      }
+
+      await syncApplicationMembership(tx, id, previous, {
+        status: values.status,
+        studentId: values.studentId,
+        clubId: values.clubId,
+      });
     });
-  }
+  });
 
-  revalidatePath("/applications");
-  revalidatePath("/members");
-  revalidatePath("/dashboard");
+  if (!result.ok) return result;
+
+  revalidate(["/applications", "/members", "/dashboard"]);
+
+  return result;
+}
+
+export async function reviewApplication(formData: FormData) {
+  const result = await runFormAction(async () => {
+    const user = await requireCanManage("application", "review");
+    const { id, reviewer: rawReviewer, status } = parseFormData(applicationReviewFormSchema, formData);
+    const reviewedAt = status === "PENDING" ? null : new Date();
+    const reviewer = status === "PENDING" ? null : rawReviewer ?? user.name ?? DEFAULT_REVIEWER;
+
+    await prisma.$transaction(async (tx) => {
+      const previous = await tx.application.findUnique({
+        where: { id },
+        select: { status: true, studentId: true, clubId: true },
+      });
+
+      if (!previous) {
+        throw new ActionError("申请记录不存在，请刷新后重试。");
+      }
+
+      await tx.application.update({
+        where: { id },
+        data: { status, reviewer, reviewedAt },
+      });
+
+      await syncApplicationMembership(tx, id, previous, {
+        status,
+        studentId: previous.studentId,
+        clubId: previous.clubId,
+      });
+    });
+  });
+
+  if (!result.ok) return result;
+
+  revalidate(["/applications", "/members", "/dashboard"]);
+
+  return result;
 }
 
 export async function deleteApplication(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("application", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.application.delete({ where: { id } });
-  }
-  revalidatePath("/applications");
-  revalidatePath("/dashboard");
+  });
+
+  revalidate(["/applications", "/dashboard"]);
 }
 
 export async function saveActivity(formData: FormData) {
-  const id = idFrom(formData);
-  const data = {
-    clubId: numberFrom(formData, "clubId"),
-    title: requiredString(formData.get("title")),
-    location: requiredString(formData.get("location")),
-    description: requiredString(formData.get("description")),
-    startTime: dateFrom(formData, "startTime"),
-    endTime: dateFrom(formData, "endTime"),
-    capacity: numberFrom(formData, "capacity", 20),
-    status: requiredString(formData.get("status")) as ActivityStatus,
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("activity", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(activityFormSchema, formData);
 
-  if (id) {
-    await prisma.activity.update({ where: { id }, data });
-  } else {
-    await prisma.activity.create({ data });
-  }
+    await prisma.$transaction(async (tx) => {
+      await assertClubExists(tx, data.clubId);
 
-  revalidatePath("/activities");
-  revalidatePath("/dashboard");
-  revalidatePath("/reports");
+      if (id) {
+        const approvedRegistrations = await tx.registration.count({
+          where: { activityId: id, status: "APPROVED" },
+        });
+
+        if (approvedRegistrations > data.capacity) {
+          throw new ActionError("活动容量不能小于当前已确认报名人数。");
+        }
+
+        await tx.activity.update({ where: { id }, data });
+      } else {
+        await tx.activity.create({ data });
+      }
+    });
+  });
+
+  if (!result.ok) return result;
+
+  revalidate(["/activities", "/dashboard", "/reports"]);
+
+  return result;
 }
 
 export async function deleteActivity(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("activity", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.activity.delete({ where: { id } });
-  }
-  revalidatePath("/activities");
-  revalidatePath("/dashboard");
-  revalidatePath("/reports");
+  });
+
+  revalidate(["/activities", "/dashboard", "/reports"]);
 }
 
 export async function saveRegistration(formData: FormData) {
-  const id = idFrom(formData);
-  const data = {
-    activityId: numberFrom(formData, "activityId"),
-    studentId: numberFrom(formData, "studentId"),
-    status: requiredString(formData.get("status")) as RegistrationStatus,
-    notes: emptyToNull(formData.get("notes")),
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("registration", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(registrationFormSchema, formData);
 
-  if (id) {
-    await prisma.registration.update({ where: { id }, data });
-  } else {
-    await prisma.registration.upsert({
-      where: { activityId_studentId: { activityId: data.activityId, studentId: data.studentId } },
-      update: data,
-      create: data,
+    await prisma.$transaction(async (tx) => {
+      const [activity, student] = await Promise.all([
+        tx.activity.findUnique({
+          where: { id: data.activityId },
+          select: { id: true, status: true, capacity: true },
+        }),
+        tx.student.findUnique({ where: { id: data.studentId }, select: { id: true } }),
+      ]);
+
+      if (!activity) {
+        throw new ActionError("活动不存在，请刷新后重试。");
+      }
+
+      if (!student) {
+        throw new ActionError("学生不存在，请刷新后重试。");
+      }
+
+      const existingRegistration = id
+        ? await tx.registration.findUnique({ where: { id }, select: { id: true, status: true } })
+        : await tx.registration.findUnique({
+            where: { activityId_studentId: { activityId: data.activityId, studentId: data.studentId } },
+            select: { id: true, status: true },
+          });
+
+      if (id && !existingRegistration) {
+        throw new ActionError("报名记录不存在，请刷新后重试。");
+      }
+
+      if (data.status === "APPROVED" && (activity.status === "CANCELLED" || activity.status === "DRAFT")) {
+        throw new ActionError("草稿或已取消活动不允许保存为已确认报名。");
+      }
+
+      if (data.status === "APPROVED") {
+        const approvedWhere: Prisma.RegistrationWhereInput = {
+          activityId: data.activityId,
+          status: "APPROVED",
+        };
+
+        if (existingRegistration?.id) {
+          approvedWhere.id = { not: existingRegistration.id };
+        }
+
+        const approvedCount = await tx.registration.count({ where: approvedWhere });
+        if (approvedCount + 1 > activity.capacity) {
+          throw new ActionError("已确认报名人数不能超过活动容量。");
+        }
+      }
+
+      if (id) {
+        await tx.registration.update({ where: { id }, data });
+      } else {
+        await tx.registration.upsert({
+          where: { activityId_studentId: { activityId: data.activityId, studentId: data.studentId } },
+          update: data,
+          create: data,
+        });
+      }
     });
-  }
+  });
 
-  revalidatePath("/registrations");
-  revalidatePath("/dashboard");
-  revalidatePath("/reports");
+  if (!result.ok) return result;
+
+  revalidate(["/registrations", "/dashboard", "/reports"]);
+
+  return result;
+}
+
+export async function reviewRegistration(formData: FormData) {
+  const result = await runFormAction(async () => {
+    await requireCanManage("registration", "review");
+    const { id, status } = parseFormData(registrationReviewFormSchema, formData);
+
+    await prisma.$transaction(async (tx) => {
+      const registration = await tx.registration.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          activityId: true,
+          activity: { select: { status: true, capacity: true } },
+        },
+      });
+
+      if (!registration) {
+        throw new ActionError("报名记录不存在，请刷新后重试。");
+      }
+
+      if (status === "APPROVED" && (registration.activity.status === "CANCELLED" || registration.activity.status === "DRAFT")) {
+        throw new ActionError("草稿或已取消活动不允许保存为已确认报名。");
+      }
+
+      if (status === "APPROVED") {
+        const approvedCount = await tx.registration.count({
+          where: { activityId: registration.activityId, status: "APPROVED", id: { not: id } },
+        });
+
+        if (approvedCount + 1 > registration.activity.capacity) {
+          throw new ActionError("已确认报名人数不能超过活动容量。");
+        }
+      }
+
+      await tx.registration.update({ where: { id }, data: { status } });
+    });
+  });
+
+  if (!result.ok) return result;
+
+  revalidate(["/registrations", "/dashboard", "/reports"]);
+
+  return result;
 }
 
 export async function deleteRegistration(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("registration", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.registration.delete({ where: { id } });
-  }
-  revalidatePath("/registrations");
-  revalidatePath("/dashboard");
-  revalidatePath("/reports");
+  });
+
+  revalidate(["/registrations", "/dashboard", "/reports"]);
 }
 
 export async function saveFund(formData: FormData) {
-  const id = idFrom(formData);
-  const data = {
-    clubId: numberFrom(formData, "clubId"),
-    type: requiredString(formData.get("type")) as FundType,
-    amount: requiredString(formData.get("amount")),
-    category: requiredString(formData.get("category")),
-    description: requiredString(formData.get("description")),
-    status: requiredString(formData.get("status")) as FundStatus,
-    occurredAt: dateFrom(formData, "occurredAt"),
-    approvedBy: emptyToNull(formData.get("approvedBy")),
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("fund", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(fundFormSchema, formData);
 
-  if (id) {
-    await prisma.fundTransaction.update({ where: { id }, data });
-  } else {
-    await prisma.fundTransaction.create({ data });
-  }
+    await prisma.$transaction(async (tx) => {
+      await assertClubExists(tx, data.clubId);
 
-  revalidatePath("/funds");
-  revalidatePath("/dashboard");
-  revalidatePath("/reports");
+      if (id) {
+        await tx.fundTransaction.update({ where: { id }, data });
+      } else {
+        await tx.fundTransaction.create({ data });
+      }
+    });
+  });
+
+  if (!result.ok) return result;
+
+  revalidate(["/funds", "/dashboard", "/reports"]);
+
+  return result;
+}
+
+export async function reviewFund(formData: FormData) {
+  const result = await runFormAction(async () => {
+    const user = await requireCanManage("fund", "review");
+    const { id, approvedBy: rawApprovedBy, status } = parseFormData(fundReviewFormSchema, formData);
+    const approvedBy = status === "PENDING" ? null : rawApprovedBy ?? user.name ?? DEFAULT_REVIEWER;
+
+    await prisma.fundTransaction.update({
+      where: { id },
+      data: { status, approvedBy },
+    });
+  });
+
+  if (!result.ok) return result;
+
+  revalidate(["/funds", "/dashboard", "/reports"]);
+
+  return result;
 }
 
 export async function deleteFund(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("fund", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.fundTransaction.delete({ where: { id } });
-  }
-  revalidatePath("/funds");
-  revalidatePath("/dashboard");
-  revalidatePath("/reports");
+  });
+
+  revalidate(["/funds", "/dashboard", "/reports"]);
 }
 
 export async function saveAnnouncement(formData: FormData) {
-  const id = idFrom(formData);
-  const clubId = emptyToNull(formData.get("clubId"));
-  const data = {
-    clubId: clubId ? Number(clubId) : null,
-    title: requiredString(formData.get("title")),
-    content: requiredString(formData.get("content")),
-    pinned: formData.get("pinned") === "on",
-    createdBy: requiredString(formData.get("createdBy")),
-    publishedAt: dateFrom(formData, "publishedAt"),
-  };
+  const result = await runFormAction(async () => {
+    const isUpdate = requiredString(formData.get("id")).length > 0;
+    await requireCanManage("announcement", isUpdate ? "update" : "create");
+    const { id, ...data } = parseFormData(announcementFormSchema, formData);
 
-  if (id) {
-    await prisma.announcement.update({ where: { id }, data });
-  } else {
-    await prisma.announcement.create({ data });
-  }
+    await prisma.$transaction(async (tx) => {
+      if (data.clubId !== null) {
+        await assertClubExists(tx, data.clubId);
+      }
 
-  revalidatePath("/announcements");
-  revalidatePath("/dashboard");
+      if (id) {
+        await tx.announcement.update({ where: { id }, data });
+      } else {
+        await tx.announcement.create({ data });
+      }
+    });
+  });
+
+  if (!result.ok) return result;
+
+  revalidate(["/announcements", "/dashboard"]);
+
+  return result;
 }
 
 export async function deleteAnnouncement(formData: FormData) {
-  const id = idFrom(formData);
-  if (id) {
+  await runAction(async () => {
+    await requireCanManage("announcement", "delete");
+    const { id } = parseFormData(deleteFormSchema, formData);
     await prisma.announcement.delete({ where: { id } });
-  }
-  revalidatePath("/announcements");
-  revalidatePath("/dashboard");
+  });
+
+  revalidate(["/announcements", "/dashboard"]);
 }
+
+

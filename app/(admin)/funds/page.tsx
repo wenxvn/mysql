@@ -1,8 +1,10 @@
 import { Pencil, Plus } from "lucide-react";
-import { FundFormFields } from "@/components/entity-forms";
-import { Badge, DatabaseNotice, DeleteButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
-import { deleteFund, saveFund } from "@/lib/actions";
+import { DisabledCreateButton, FundFormFields, FundReviewFields } from "@/components/entity-forms";
+import { Badge, DatabaseNotice, DeleteButton, ExportButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
+import { deleteFund, reviewFund, saveFund } from "@/lib/actions";
+import { requireCanView } from "@/lib/auth";
 import { formatDate, formatMoney, fundStatusText, fundTypeText } from "@/lib/format";
+import { canManage } from "@/lib/permissions";
 import { getFunds, getReferenceData } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
 
@@ -11,6 +13,12 @@ type SearchParams = Promise<{ q?: string; page?: string | string[] }>;
 export const dynamic = "force-dynamic";
 
 export default async function FundsPage({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requireCanView("funds");
+  const canCreate = canManage(user, "fund", "create");
+  const canUpdate = canManage(user, "fund", "update");
+  const canReview = canManage(user, "fund", "review");
+  const canDelete = canManage(user, "fund", "delete");
+  const hasRowActions = canUpdate || canReview || canDelete;
   const params = await searchParams;
   const result = await safeDb(() => Promise.all([getFunds(params), getReferenceData()]));
 
@@ -24,13 +32,19 @@ export default async function FundsPage({ searchParams }: { searchParams: Search
   }
 
   const [data, refs] = result.data;
+  const createBlockedReason = refs.clubs.length === 0 ? "请先新增社团后再新增经费记录。" : null;
 
   return (
     <>
       <PageHeader title="经费管理" description="支持经费收入、支出、审核和余额统计，审核通过后计入报表。">
-        <FormDialog title="新增经费记录" triggerLabel="新增记录" action={saveFund} icon={<Plus className="h-4 w-4" />}>
-          <FundFormFields clubs={refs.clubs} />
-        </FormDialog>
+        <ExportButton resource="funds" q={data.q} />
+        {canCreate && createBlockedReason ? (
+          <DisabledCreateButton label="新增记录" reason={createBlockedReason} icon={<Plus className="h-4 w-4" />} />
+        ) : canCreate ? (
+          <FormDialog title="新增经费记录" triggerLabel="新增记录" action={saveFund} icon={<Plus className="h-4 w-4" />}>
+            <FundFormFields clubs={refs.clubs} />
+          </FormDialog>
+        ) : null}
       </PageHeader>
       <div className="grid gap-4 p-4 lg:p-6">
         <div className="grid gap-4 md:grid-cols-4">
@@ -53,7 +67,7 @@ export default async function FundsPage({ searchParams }: { searchParams: Search
                 <th className="px-3 py-3 font-medium">发生日期</th>
                 <th className="px-3 py-3 font-medium">状态</th>
                 <th className="px-3 py-3 font-medium">审核人</th>
-                <th className="px-3 py-3 text-right font-medium">操作</th>
+                {hasRowActions ? <th className="px-3 py-3 text-right font-medium">操作</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -70,14 +84,22 @@ export default async function FundsPage({ searchParams }: { searchParams: Search
                     </Badge>
                   </td>
                   <td className="px-3 py-3 text-[#555]">{fund.approvedBy ?? "-"}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      <FormDialog title="编辑经费记录" triggerLabel="编辑" action={saveFund} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
-                        <FundFormFields fund={fund} clubs={refs.clubs} />
-                      </FormDialog>
-                      <DeleteButton id={fund.id} action={deleteFund} />
-                    </div>
-                  </td>
+                  {hasRowActions ? (
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-2">
+                        {canUpdate ? (
+                          <FormDialog title="编辑经费记录" triggerLabel="编辑" action={saveFund} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
+                            <FundFormFields fund={fund} clubs={refs.clubs} />
+                          </FormDialog>
+                        ) : canReview ? (
+                          <FormDialog title="审核经费记录" triggerLabel="审核" action={reviewFund} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
+                            <FundReviewFields fund={fund} />
+                          </FormDialog>
+                        ) : null}
+                        {canDelete ? <DeleteButton id={fund.id} action={deleteFund} /> : null}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

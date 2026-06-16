@@ -1,8 +1,10 @@
 import { Pencil, Plus } from "lucide-react";
 import { ClubFormFields } from "@/components/entity-forms";
-import { Badge, DatabaseNotice, DeleteButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
+import { Badge, DatabaseNotice, DeleteButton, ExportButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
 import { deleteClub, saveClub } from "@/lib/actions";
+import { requireCanView } from "@/lib/auth";
 import { clubStatusText, formatDate } from "@/lib/format";
+import { canManage } from "@/lib/permissions";
 import { getClubs } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
 
@@ -11,6 +13,11 @@ type SearchParams = Promise<{ q?: string; page?: string | string[] }>;
 export const dynamic = "force-dynamic";
 
 export default async function ClubsPage({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requireCanView("clubs");
+  const canCreate = canManage(user, "club", "create");
+  const canUpdate = canManage(user, "club", "update");
+  const canDelete = canManage(user, "club", "delete");
+  const hasRowActions = canUpdate || canDelete;
   const params = await searchParams;
   const result = await safeDb(() => getClubs(params));
 
@@ -28,9 +35,12 @@ export default async function ClubsPage({ searchParams }: { searchParams: Search
   return (
     <>
       <PageHeader title="社团管理" description="支持社团信息增删改查，并展示成员、活动和申请数量。">
-        <FormDialog title="新增社团" triggerLabel="新增社团" action={saveClub} icon={<Plus className="h-4 w-4" />}>
-          <ClubFormFields />
-        </FormDialog>
+        <ExportButton resource="clubs" q={data.q} />
+        {canCreate ? (
+          <FormDialog title="新增社团" triggerLabel="新增社团" action={saveClub} icon={<Plus className="h-4 w-4" />}>
+            <ClubFormFields />
+          </FormDialog>
+        ) : null}
       </PageHeader>
       <div className="grid gap-4 p-4 lg:p-6">
         <div className="grid gap-4 md:grid-cols-3">
@@ -53,7 +63,7 @@ export default async function ClubsPage({ searchParams }: { searchParams: Search
                 <th className="px-3 py-3 font-medium">活动</th>
                 <th className="px-3 py-3 font-medium">申请</th>
                 <th className="px-3 py-3 font-medium">状态</th>
-                <th className="px-3 py-3 text-right font-medium">操作</th>
+                {hasRowActions ? <th className="px-3 py-3 text-right font-medium">操作</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -69,14 +79,18 @@ export default async function ClubsPage({ searchParams }: { searchParams: Search
                   <td className="px-3 py-3">
                     <Badge tone={club.status === "ACTIVE" ? "dark" : "neutral"}>{clubStatusText[club.status]}</Badge>
                   </td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      <FormDialog title="编辑社团" triggerLabel="编辑" action={saveClub} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
-                        <ClubFormFields club={club} />
-                      </FormDialog>
-                      <DeleteButton id={club.id} action={deleteClub} />
-                    </div>
-                  </td>
+                  {hasRowActions ? (
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-2">
+                        {canUpdate ? (
+                          <FormDialog title="编辑社团" triggerLabel="编辑" action={saveClub} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
+                            <ClubFormFields club={club} />
+                          </FormDialog>
+                        ) : null}
+                        {canDelete ? <DeleteButton id={club.id} action={deleteClub} /> : null}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

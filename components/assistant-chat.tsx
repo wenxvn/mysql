@@ -18,6 +18,7 @@ type Message = {
   role: "user" | "assistant";
   content: string;
   payload?: Payload;
+  progress?: string[];
   streaming?: boolean;
 };
 
@@ -30,7 +31,6 @@ const questions = [
   "生成社团管理风险预警",
   "分析社团健康度",
   "查看近期活动安排",
-  "推荐适合 2400160414 加入的社团",
   "生成社团运营总结",
 ];
 
@@ -58,6 +58,24 @@ function MarkdownMessage({ content }: { content: string }) {
   );
 }
 
+function ThinkingMessage({ progress }: { progress?: string[] }) {
+  const steps = progress?.length ? progress : ["正在理解你的问题"];
+
+  return (
+    <div className="grid gap-2" aria-live="polite">
+      <div className="font-medium">正在思考中</div>
+      <div className="grid gap-1.5 text-xs text-[#666]">
+        {steps.map((step, index) => (
+          <div key={`${step}-${index}`} className="flex items-center gap-2">
+            <span className={cn("h-1.5 w-1.5 rounded-full", index === steps.length - 1 ? "bg-[#E4002B]" : "bg-[#999]")} />
+            <span>{step}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AssistantChat() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -66,7 +84,7 @@ export function AssistantChat() {
     {
       id: "welcome",
       role: "assistant",
-      content: "你好，我会先调用固定数据工具获取社团上下文，再交给 MiMo API 生成回答。返回内容会按 Markdown 排版展示。",
+      content: "你好，我可以帮你查询社团数据、整理运营概览、分析待办事项，并生成管理建议。",
     },
   ]);
 
@@ -93,7 +111,7 @@ export function AssistantChat() {
     setMessages((current) => [
       ...current,
       { id: userId, role: "user", content: question },
-      { id: assistantId, role: "assistant", content: "", streaming: true },
+      { id: assistantId, role: "assistant", content: "", progress: ["正在理解你的问题"], streaming: true },
     ]);
 
     try {
@@ -128,6 +146,16 @@ export function AssistantChat() {
             updateAssistant(assistantId, { payload: data.payload });
           }
 
+          if (event === "progress") {
+            const nextStep = String(data?.message ?? "").trim();
+            if (nextStep) {
+              updateAssistant(assistantId, (message) => ({
+                ...message,
+                progress: [...new Set([...(message.progress ?? []), nextStep])],
+              }));
+            }
+          }
+
           if (event === "token") {
             updateAssistant(assistantId, (message) => ({
               ...message,
@@ -145,7 +173,7 @@ export function AssistantChat() {
         }
       }
     } catch {
-      updateAssistant(assistantId, { content: "助手连接失败，请确认数据库、网络和 MiMo API 配置。", streaming: false });
+      updateAssistant(assistantId, { content: "助手连接失败，请稍后重试或检查服务配置。", streaming: false });
     } finally {
       setLoading(false);
       updateAssistant(assistantId, { streaming: false });
@@ -159,7 +187,7 @@ export function AssistantChat() {
         action={
           <span className="inline-flex items-center gap-1 text-xs text-[#666]">
             <Sparkles className="h-3.5 w-3.5 text-[#E4002B]" />
-            MiMo API
+            在线回答
           </span>
         }
       >
@@ -184,9 +212,9 @@ export function AssistantChat() {
         <div className="grid grid-cols-[1fr_auto] items-center border-b border-[#D9D9DF] px-4 py-3">
           <div>
             <h2 className="font-semibold">智能社团助手</h2>
-            <p className="mt-1 text-xs text-[#666]">所有问题都会调用 MiMo API，并基于安全工具结果生成回答。</p>
+            <p className="mt-1 text-xs text-[#666]">输入社团管理问题，助手会结合当前系统数据给出回答。</p>
           </div>
-          <span className="rounded-[4px] border border-[#E4002B] px-2 py-1 text-xs text-[#E4002B]">Streaming</span>
+          <span className="rounded-[4px] border border-[#E4002B] px-2 py-1 text-xs text-[#E4002B]">实时生成</span>
         </div>
 
         <div ref={listRef} className="space-y-5 overflow-y-auto bg-[linear-gradient(#F7F7F8_1px,transparent_1px)] bg-[length:100%_44px] p-4">
@@ -204,11 +232,10 @@ export function AssistantChat() {
                 )}
               >
                 {message.role === "assistant" ? (
-                  message.content ? (
-                    <MarkdownMessage content={message.content} />
-                  ) : (
-                    message.streaming ? "正在查询数据库并调用 MiMo API..." : ""
-                  )
+                  <>
+                    {message.streaming ? <ThinkingMessage progress={message.progress} /> : null}
+                    {message.content ? <MarkdownMessage content={message.content} /> : null}
+                  </>
                 ) : (
                   message.content
                 )}
@@ -216,14 +243,6 @@ export function AssistantChat() {
               </div>
               {message.payload ? (
                 <div className="grid w-full max-w-[920px] gap-3 rounded-[4px] border border-[#D9D9DF] bg-white p-3">
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {message.payload.metrics.map((metric) => (
-                      <div key={metric.label} className="rounded-[4px] border border-[#D9D9DF] bg-[#F7F7F8] p-3">
-                        <div className="text-xs text-[#666]">{metric.label}</div>
-                        <div className="mt-2 text-lg font-semibold tabular-nums">{metric.value}</div>
-                      </div>
-                    ))}
-                  </div>
                   {message.payload.rows.length > 0 ? (
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[560px] text-left text-sm">

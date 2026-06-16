@@ -8,6 +8,7 @@ import type {
   Registration,
   Student,
 } from "@prisma/client";
+import type { ReactNode } from "react";
 import {
   activityStatusText,
   applicationStatusText,
@@ -22,7 +23,7 @@ import {
   toDateInput,
   toDateTimeInput,
 } from "@/lib/format";
-import { Field, Input, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 
 function HiddenId({ id }: { id?: number }) {
   return id ? <input type="hidden" name="id" value={id} /> : null;
@@ -37,6 +38,34 @@ function Options<T extends string>({ values, labels }: { values: readonly T[]; l
         </option>
       ))}
     </>
+  );
+}
+
+function EmptyReferenceOption({ label }: { label: string }) {
+  return (
+    <option value="" disabled>
+      {label}
+    </option>
+  );
+}
+
+export function DisabledCreateButton({
+  label,
+  reason,
+  icon,
+}: {
+  label: string;
+  reason: string;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className="grid max-w-xs gap-1 justify-items-end" title={reason}>
+      <Button type="button" variant="accent" disabled>
+        {icon}
+        {label}
+      </Button>
+      <p className="text-right text-xs leading-5 text-[#666]">{reason}</p>
+    </div>
   );
 }
 
@@ -122,21 +151,29 @@ export function MembershipFormFields({
       <HiddenId id={membership?.id} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="学生">
-          <Select name="studentId" defaultValue={String(membership?.studentId ?? students[0]?.id ?? "")}>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.studentNo} {student.name}
-              </option>
-            ))}
+          <Select name="studentId" defaultValue={String(membership?.studentId ?? students[0]?.id ?? "")} required>
+            {students.length === 0 ? (
+              <EmptyReferenceOption label="暂无学生，请先新增学生" />
+            ) : (
+              students.map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.studentNo} {student.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="社团">
-          <Select name="clubId" defaultValue={String(membership?.clubId ?? clubs[0]?.id ?? "")}>
-            {clubs.map((club) => (
-              <option key={club.id} value={club.id}>
-                {club.name}
-              </option>
-            ))}
+          <Select name="clubId" defaultValue={String(membership?.clubId ?? clubs[0]?.id ?? "")} required>
+            {clubs.length === 0 ? (
+              <EmptyReferenceOption label="暂无社团，请先新增社团" />
+            ) : (
+              clubs.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="成员角色">
@@ -171,21 +208,29 @@ export function ApplicationFormFields({
       <HiddenId id={application?.id} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="申请学生">
-          <Select name="studentId" defaultValue={String(application?.studentId ?? students[0]?.id ?? "")}>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.studentNo} {student.name}
-              </option>
-            ))}
+          <Select name="studentId" defaultValue={String(application?.studentId ?? students[0]?.id ?? "")} required>
+            {students.length === 0 ? (
+              <EmptyReferenceOption label="暂无学生，请先新增学生" />
+            ) : (
+              students.map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.studentNo} {student.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="申请社团">
-          <Select name="clubId" defaultValue={String(application?.clubId ?? clubs[0]?.id ?? "")}>
-            {clubs.map((club) => (
-              <option key={club.id} value={club.id}>
-                {club.name}
-              </option>
-            ))}
+          <Select name="clubId" defaultValue={String(application?.clubId ?? clubs[0]?.id ?? "")} required>
+            {clubs.length === 0 ? (
+              <EmptyReferenceOption label="暂无社团，请先新增社团" />
+            ) : (
+              clubs.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="审核状态">
@@ -204,18 +249,40 @@ export function ApplicationFormFields({
   );
 }
 
+export function ApplicationReviewFields({ application }: { application: Application }) {
+  return (
+    <>
+      <HiddenId id={application.id} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="审核状态">
+          <Select name="status" defaultValue={application.status}>
+            <Options values={["PENDING", "APPROVED", "REJECTED"] as const} labels={applicationStatusText} />
+          </Select>
+        </Field>
+        <Field label="审核人">
+          <Input name="reviewer" defaultValue={application.reviewer ?? "社团管理老师"} />
+        </Field>
+      </div>
+    </>
+  );
+}
+
 export function ActivityFormFields({ activity, clubs }: { activity?: Activity; clubs: Club[] }) {
   return (
     <>
       <HiddenId id={activity?.id} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="所属社团">
-          <Select name="clubId" defaultValue={String(activity?.clubId ?? clubs[0]?.id ?? "")}>
-            {clubs.map((club) => (
-              <option key={club.id} value={club.id}>
-                {club.name}
-              </option>
-            ))}
+          <Select name="clubId" defaultValue={String(activity?.clubId ?? clubs[0]?.id ?? "")} required>
+            {clubs.length === 0 ? (
+              <EmptyReferenceOption label="暂无社团，请先新增社团" />
+            ) : (
+              clubs.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="活动名称">
@@ -260,21 +327,29 @@ export function RegistrationFormFields({
       <HiddenId id={registration?.id} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="活动">
-          <Select name="activityId" defaultValue={String(registration?.activityId ?? activities[0]?.id ?? "")}>
-            {activities.map((activity) => (
-              <option key={activity.id} value={activity.id}>
-                {activity.title}
-              </option>
-            ))}
+          <Select name="activityId" defaultValue={String(registration?.activityId ?? activities[0]?.id ?? "")} required>
+            {activities.length === 0 ? (
+              <EmptyReferenceOption label="暂无活动，请先新增活动" />
+            ) : (
+              activities.map((activity) => (
+                <option key={activity.id} value={activity.id}>
+                  {activity.title}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="学生">
-          <Select name="studentId" defaultValue={String(registration?.studentId ?? students[0]?.id ?? "")}>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.studentNo} {student.name}
-              </option>
-            ))}
+          <Select name="studentId" defaultValue={String(registration?.studentId ?? students[0]?.id ?? "")} required>
+            {students.length === 0 ? (
+              <EmptyReferenceOption label="暂无学生，请先新增学生" />
+            ) : (
+              students.map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.studentNo} {student.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="报名状态">
@@ -290,18 +365,35 @@ export function RegistrationFormFields({
   );
 }
 
+export function RegistrationReviewFields({ registration }: { registration: Registration }) {
+  return (
+    <>
+      <HiddenId id={registration.id} />
+      <Field label="报名状态">
+        <Select name="status" defaultValue={registration.status}>
+          <Options values={["PENDING", "APPROVED", "CANCELLED"] as const} labels={registrationStatusText} />
+        </Select>
+      </Field>
+    </>
+  );
+}
+
 export function FundFormFields({ fund, clubs }: { fund?: FundTransaction; clubs: Club[] }) {
   return (
     <>
       <HiddenId id={fund?.id} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="社团">
-          <Select name="clubId" defaultValue={String(fund?.clubId ?? clubs[0]?.id ?? "")}>
-            {clubs.map((club) => (
-              <option key={club.id} value={club.id}>
-                {club.name}
-              </option>
-            ))}
+          <Select name="clubId" defaultValue={String(fund?.clubId ?? clubs[0]?.id ?? "")} required>
+            {clubs.length === 0 ? (
+              <EmptyReferenceOption label="暂无社团，请先新增社团" />
+            ) : (
+              clubs.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name}
+                </option>
+              ))
+            )}
           </Select>
         </Field>
         <Field label="收支类型">
@@ -330,6 +422,24 @@ export function FundFormFields({ fund, clubs }: { fund?: FundTransaction; clubs:
       <Field label="说明">
         <Textarea name="description" defaultValue={fund?.description} required />
       </Field>
+    </>
+  );
+}
+
+export function FundReviewFields({ fund }: { fund: FundTransaction }) {
+  return (
+    <>
+      <HiddenId id={fund.id} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="审核状态">
+          <Select name="status" defaultValue={fund.status}>
+            <Options values={["PENDING", "APPROVED", "REJECTED"] as const} labels={fundStatusText} />
+          </Select>
+        </Field>
+        <Field label="审核人">
+          <Input name="approvedBy" defaultValue={fund.approvedBy ?? "社团管理老师"} />
+        </Field>
+      </div>
     </>
   );
 }

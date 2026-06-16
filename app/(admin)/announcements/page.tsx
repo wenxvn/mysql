@@ -1,8 +1,10 @@
 import { Pencil, Plus } from "lucide-react";
 import { AnnouncementFormFields } from "@/components/entity-forms";
-import { Badge, DatabaseNotice, DeleteButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
+import { Badge, DatabaseNotice, DeleteButton, ExportButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
 import { deleteAnnouncement, saveAnnouncement } from "@/lib/actions";
+import { requireCanView } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
+import { canManage } from "@/lib/permissions";
 import { getAnnouncements, getReferenceData } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
 
@@ -11,6 +13,11 @@ type SearchParams = Promise<{ q?: string; page?: string | string[] }>;
 export const dynamic = "force-dynamic";
 
 export default async function AnnouncementsPage({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requireCanView("announcements");
+  const canCreate = canManage(user, "announcement", "create");
+  const canUpdate = canManage(user, "announcement", "update");
+  const canDelete = canManage(user, "announcement", "delete");
+  const hasRowActions = canUpdate || canDelete;
   const params = await searchParams;
   const result = await safeDb(() => Promise.all([getAnnouncements(params), getReferenceData()]));
 
@@ -28,9 +35,12 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="公告管理" description="支持公告发布、置顶、编辑、删除和范围查询。">
-        <FormDialog title="新增公告" triggerLabel="新增公告" action={saveAnnouncement} icon={<Plus className="h-4 w-4" />}>
-          <AnnouncementFormFields clubs={refs.clubs} />
-        </FormDialog>
+        <ExportButton resource="announcements" q={data.q} />
+        {canCreate ? (
+          <FormDialog title="新增公告" triggerLabel="新增公告" action={saveAnnouncement} icon={<Plus className="h-4 w-4" />}>
+            <AnnouncementFormFields clubs={refs.clubs} />
+          </FormDialog>
+        ) : null}
       </PageHeader>
       <div className="grid gap-4 p-4 lg:p-6">
         <div className="grid gap-4 md:grid-cols-3">
@@ -50,7 +60,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
                 <th className="px-3 py-3 font-medium">发布人</th>
                 <th className="px-3 py-3 font-medium">发布时间</th>
                 <th className="px-3 py-3 font-medium">置顶</th>
-                <th className="px-3 py-3 text-right font-medium">操作</th>
+                {hasRowActions ? <th className="px-3 py-3 text-right font-medium">操作</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -61,14 +71,18 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
                   <td className="px-3 py-3 text-[#555]">{announcement.createdBy}</td>
                   <td className="px-3 py-3 text-[#555]">{formatDateTime(announcement.publishedAt)}</td>
                   <td className="px-3 py-3">{announcement.pinned ? <Badge tone="accent">置顶</Badge> : <Badge>普通</Badge>}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      <FormDialog title="编辑公告" triggerLabel="编辑" action={saveAnnouncement} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
-                        <AnnouncementFormFields announcement={announcement} clubs={refs.clubs} />
-                      </FormDialog>
-                      <DeleteButton id={announcement.id} action={deleteAnnouncement} />
-                    </div>
-                  </td>
+                  {hasRowActions ? (
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-2">
+                        {canUpdate ? (
+                          <FormDialog title="编辑公告" triggerLabel="编辑" action={saveAnnouncement} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
+                            <AnnouncementFormFields announcement={announcement} clubs={refs.clubs} />
+                          </FormDialog>
+                        ) : null}
+                        {canDelete ? <DeleteButton id={announcement.id} action={deleteAnnouncement} /> : null}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

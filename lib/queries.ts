@@ -9,8 +9,13 @@ export type ListParams = {
   page?: string | string[];
 };
 
+export function normalizeSearchText(value: string | string[] | null | undefined) {
+  const rawValue = Array.isArray(value) ? value[0] : value;
+  return String(rawValue ?? "").trim();
+}
+
 function normalizedParams(params: ListParams) {
-  const q = String(params.q ?? "").trim();
+  const q = normalizeSearchText(params.q);
   const page = toInt(params.page, 1);
   return { q, page, skip: (page - 1) * pageSize };
 }
@@ -22,6 +27,111 @@ function pageMeta(total: number, page: number) {
     pageSize,
     pageCount: Math.max(1, Math.ceil(total / pageSize)),
   };
+}
+
+export function buildStudentWhere(q: string): Prisma.StudentWhereInput {
+  return q
+    ? {
+        OR: [
+          { studentNo: { contains: q } },
+          { name: { contains: q } },
+          { grade: { contains: q } },
+          { major: { contains: q } },
+          { phone: { contains: q } },
+          { email: { contains: q } },
+        ],
+      }
+    : {};
+}
+
+export function buildClubWhere(q: string): Prisma.ClubWhereInput {
+  return q
+    ? {
+        OR: [
+          { name: { contains: q } },
+          { category: { contains: q } },
+          { adviser: { contains: q } },
+          { description: { contains: q } },
+        ],
+      }
+    : {};
+}
+
+export function buildMembershipWhere(q: string): Prisma.MembershipWhereInput {
+  return q
+    ? {
+        OR: [
+          { student: { name: { contains: q } } },
+          { student: { studentNo: { contains: q } } },
+          { club: { name: { contains: q } } },
+        ],
+      }
+    : {};
+}
+
+export function buildApplicationWhere(q: string): Prisma.ApplicationWhereInput {
+  return q
+    ? {
+        OR: [
+          { student: { name: { contains: q } } },
+          { student: { studentNo: { contains: q } } },
+          { club: { name: { contains: q } } },
+          { reason: { contains: q } },
+        ],
+      }
+    : {};
+}
+
+export function buildActivityWhere(q: string): Prisma.ActivityWhereInput {
+  return q
+    ? {
+        OR: [
+          { title: { contains: q } },
+          { location: { contains: q } },
+          { club: { name: { contains: q } } },
+          { description: { contains: q } },
+        ],
+      }
+    : {};
+}
+
+export function buildRegistrationWhere(q: string): Prisma.RegistrationWhereInput {
+  return q
+    ? {
+        OR: [
+          { student: { name: { contains: q } } },
+          { student: { studentNo: { contains: q } } },
+          { activity: { title: { contains: q } } },
+          { activity: { club: { name: { contains: q } } } },
+        ],
+      }
+    : {};
+}
+
+export function buildFundWhere(q: string): Prisma.FundTransactionWhereInput {
+  return q
+    ? {
+        OR: [
+          { club: { name: { contains: q } } },
+          { category: { contains: q } },
+          { description: { contains: q } },
+          { approvedBy: { contains: q } },
+        ],
+      }
+    : {};
+}
+
+export function buildAnnouncementWhere(q: string): Prisma.AnnouncementWhereInput {
+  return q
+    ? {
+        OR: [
+          { title: { contains: q } },
+          { content: { contains: q } },
+          { createdBy: { contains: q } },
+          { club: { name: { contains: q } } },
+        ],
+      }
+    : {};
 }
 
 export async function getReferenceData() {
@@ -39,18 +149,7 @@ export async function getReferenceData() {
 
 export async function getStudents(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.StudentWhereInput = q
-    ? {
-        OR: [
-          { studentNo: { contains: q } },
-          { name: { contains: q } },
-          { grade: { contains: q } },
-          { major: { contains: q } },
-          { phone: { contains: q } },
-          { email: { contains: q } },
-        ],
-      }
-    : {};
+  const where = buildStudentWhere(q);
 
   const [items, total, activeCount] = await prisma.$transaction([
     prisma.student.findMany({
@@ -69,16 +168,7 @@ export async function getStudents(params: ListParams) {
 
 export async function getClubs(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.ClubWhereInput = q
-    ? {
-        OR: [
-          { name: { contains: q } },
-          { category: { contains: q } },
-          { adviser: { contains: q } },
-          { description: { contains: q } },
-        ],
-      }
-    : {};
+  const where = buildClubWhere(q);
 
   const [items, total, activeCount] = await prisma.$transaction([
     prisma.club.findMany({
@@ -99,15 +189,7 @@ export async function getClubs(params: ListParams) {
 
 export async function getMemberships(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.MembershipWhereInput = q
-    ? {
-        OR: [
-          { student: { name: { contains: q } } },
-          { student: { studentNo: { contains: q } } },
-          { club: { name: { contains: q } } },
-        ],
-      }
-    : {};
+  const where = buildMembershipWhere(q);
 
   const [items, total, activeCount] = await prisma.$transaction([
     prisma.membership.findMany({
@@ -126,16 +208,7 @@ export async function getMemberships(params: ListParams) {
 
 export async function getApplications(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.ApplicationWhereInput = q
-    ? {
-        OR: [
-          { student: { name: { contains: q } } },
-          { student: { studentNo: { contains: q } } },
-          { club: { name: { contains: q } } },
-          { reason: { contains: q } },
-        ],
-      }
-    : {};
+  const where = buildApplicationWhere(q);
 
   const [items, total, pendingCount] = await prisma.$transaction([
     prisma.application.findMany({
@@ -154,16 +227,7 @@ export async function getApplications(params: ListParams) {
 
 export async function getActivities(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.ActivityWhereInput = q
-    ? {
-        OR: [
-          { title: { contains: q } },
-          { location: { contains: q } },
-          { club: { name: { contains: q } } },
-          { description: { contains: q } },
-        ],
-      }
-    : {};
+  const where = buildActivityWhere(q);
 
   const [items, total, publishedCount] = await prisma.$transaction([
     prisma.activity.findMany({
@@ -182,16 +246,7 @@ export async function getActivities(params: ListParams) {
 
 export async function getRegistrations(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.RegistrationWhereInput = q
-    ? {
-        OR: [
-          { student: { name: { contains: q } } },
-          { student: { studentNo: { contains: q } } },
-          { activity: { title: { contains: q } } },
-          { activity: { club: { name: { contains: q } } } },
-        ],
-      }
-    : {};
+  const where = buildRegistrationWhere(q);
 
   const [items, total, pendingCount] = await prisma.$transaction([
     prisma.registration.findMany({
@@ -210,16 +265,7 @@ export async function getRegistrations(params: ListParams) {
 
 export async function getFunds(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.FundTransactionWhereInput = q
-    ? {
-        OR: [
-          { club: { name: { contains: q } } },
-          { category: { contains: q } },
-          { description: { contains: q } },
-          { approvedBy: { contains: q } },
-        ],
-      }
-    : {};
+  const where = buildFundWhere(q);
 
   const [items, total, pendingCount, income, expense] = await prisma.$transaction([
     prisma.fundTransaction.findMany({
@@ -247,16 +293,7 @@ export async function getFunds(params: ListParams) {
 
 export async function getAnnouncements(params: ListParams) {
   const { q, page, skip } = normalizedParams(params);
-  const where: Prisma.AnnouncementWhereInput = q
-    ? {
-        OR: [
-          { title: { contains: q } },
-          { content: { contains: q } },
-          { createdBy: { contains: q } },
-          { club: { name: { contains: q } } },
-        ],
-      }
-    : {};
+  const where = buildAnnouncementWhere(q);
 
   const [items, total, pinnedCount] = await prisma.$transaction([
     prisma.announcement.findMany({

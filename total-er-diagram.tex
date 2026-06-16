@@ -1,0 +1,148 @@
+\documentclass[border=8pt]{standalone}
+\usepackage[UTF8]{ctex}
+\usepackage{tikz}
+\usetikzlibrary{backgrounds,calc,positioning,shapes.geometric}
+
+\pagestyle{empty}
+
+\tikzset{
+  entity/.style={
+    draw,
+    rectangle,
+    minimum width=1.55cm,
+    minimum height=0.62cm,
+    align=center,
+    font=\small,
+    fill=white
+  },
+  relation/.style={
+    draw,
+    diamond,
+    aspect=1.55,
+    minimum width=1.28cm,
+    minimum height=0.72cm,
+    align=center,
+    font=\scriptsize,
+    fill=white,
+    inner sep=0pt
+  },
+  attr/.style={
+    draw,
+    ellipse,
+    minimum width=1.18cm,
+    minimum height=0.46cm,
+    align=center,
+    font=\scriptsize,
+    fill=white,
+    inner sep=1pt
+  },
+  line/.style={line width=0.45pt},
+  card/.style={font=\scriptsize, fill=white, inner sep=1pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % 核心实体
+  \node[entity] (user) at (-6.10, 3.30) {用户};
+  \node[entity] (account) at (-3.35, 3.30) {登录账户};
+  \node[entity] (student) at (-6.10, 0.80) {学生};
+  \node[entity] (club) at (-1.95, 0.80) {社团};
+  \node[entity] (activity) at (2.25, 0.80) {活动};
+  \node[entity] (announcement) at (6.10, 0.80) {公告};
+  \node[entity] (application) at (-5.00, -2.05) {入社申请};
+  \node[entity] (membership) at (-1.95, -2.05) {成员记录};
+  \node[entity] (registration) at (2.25, -2.05) {活动报名};
+  \node[entity] (fund) at (6.10, -2.05) {经费记录};
+
+  % 联系
+  \node[relation] (rLogin) at (-4.70, 3.30) {对应};
+  \node[relation] (rApplyStudent) at (-5.62, -0.55) {提交};
+  \node[relation] (rApplyClub) at (-3.45, -0.55) {接收};
+  \node[relation] (rJoin) at (-3.95, 0.80) {加入};
+  \node[relation] (rHold) at (0.15, 0.80) {举办};
+  \node[relation] (rReg) at (0.05, -1.08) {报名};
+  \node[relation] (rPublish) at (4.15, -0.35) {发布};
+  \node[relation] (rFund) at (4.15, -2.05) {发生};
+  \node[relation] (rSync) at (-3.45, -2.05) {生成};
+
+  % 代表性属性
+  \node[attr] (userId) at (-6.95, 4.25) {用户编号};
+  \node[attr] (userName) at (-5.25, 4.25) {姓名};
+  \node[attr] (accountName) at (-3.95, 4.25) {用户名};
+  \node[attr] (role) at (-2.70, 4.25) {角色};
+
+  \node[attr] (studentNo) at (-7.05, 1.70) {学号};
+  \node[attr] (studentName) at (-5.25, 1.70) {姓名};
+  \node[attr] (clubName) at (-2.80, 1.70) {社团名称};
+  \node[attr] (clubType) at (-1.05, 1.70) {类别};
+  \node[attr] (activityName) at (1.40, 1.70) {活动名称};
+  \node[attr] (capacity) at (3.10, 1.70) {容量};
+  \node[attr] (annTitle) at (5.35, 1.70) {标题};
+  \node[attr] (publishTime) at (6.95, 1.70) {发布时间};
+
+  \node[attr] (appStatus) at (-6.05, -2.95) {审核状态};
+  \node[attr] (reason) at (-4.10, -2.95) {申请理由};
+  \node[attr] (memberRole) at (-2.75, -2.95) {成员角色};
+  \node[attr] (joinDate) at (-1.10, -2.95) {加入日期};
+  \node[attr] (regStatus) at (1.45, -2.95) {报名状态};
+  \node[attr] (regTime) at (3.10, -2.95) {报名时间};
+  \node[attr] (amount) at (5.30, -2.95) {金额};
+  \node[attr] (fundStatus) at (6.95, -2.95) {经费状态};
+
+  \begin{pgfonlayer}{background}
+    % 属性连线
+    \draw[line] (user) -- (userId);
+    \draw[line] (user) -- (userName);
+    \draw[line] (account) -- (accountName);
+    \draw[line] (account) -- (role);
+    \draw[line] (student) -- (studentNo);
+    \draw[line] (student) -- (studentName);
+    \draw[line] (club) -- (clubName);
+    \draw[line] (club) -- (clubType);
+    \draw[line] (activity) -- (activityName);
+    \draw[line] (activity) -- (capacity);
+    \draw[line] (announcement) -- (annTitle);
+    \draw[line] (announcement) -- (publishTime);
+    \draw[line] (application) -- (appStatus);
+    \draw[line] (application) -- (reason);
+    \draw[line] (membership) -- (memberRole);
+    \draw[line] (membership) -- (joinDate);
+    \draw[line] (registration) -- (regStatus);
+    \draw[line] (registration) -- (regTime);
+    \draw[line] (fund) -- (amount);
+    \draw[line] (fund) -- (fundStatus);
+
+    % 实体联系连线与基数
+    \draw[line] (user) -- node[card,above] {1} (rLogin);
+    \draw[line] (rLogin) -- node[card,above] {1} (account);
+
+    \draw[line] (student) -- node[card,left] {1} (rApplyStudent);
+    \draw[line] (rApplyStudent) -- node[card,left] {N} (application);
+
+    \draw[line] (club) -- node[card,above left] {1} (rApplyClub);
+    \draw[line] (rApplyClub) -- node[card,below right] {N} (application);
+
+    \draw[line] (student) -- node[card,above] {M} (rJoin);
+    \draw[line] (rJoin) -- node[card,above] {N} (club);
+    \draw[line] (rJoin) -- (membership);
+
+    \draw[line] (application) -- node[card,above] {1} (rSync);
+    \draw[line] (rSync) -- node[card,above] {1} (membership);
+
+    \draw[line] (club) -- node[card,above] {1} (rHold);
+    \draw[line] (rHold) -- node[card,above] {N} (activity);
+
+    \draw[line] (student.south east) |- node[card,pos=0.20,left] {M} (rReg.west);
+    \draw[line] (activity.south west) |- node[card,pos=0.22,right] {N} (rReg.east);
+    \draw[line] (rReg.south) -- (registration.north west);
+
+    \draw[line] (club.south east) |- node[card,pos=0.26,below] {1} (rPublish.west);
+    \draw[line] (rPublish.east) -| node[card,pos=0.24,right] {N} (announcement.south);
+
+    \draw[line] (club) |- node[card,pos=0.30,below] {1} (rFund);
+    \draw[line] (rFund) -- node[card,above] {N} (fund);
+  \end{pgfonlayer}
+
+  \node[font=\large\bfseries] at (0,-4.05) {图 3 总 E-R 图};
+\end{tikzpicture}
+\end{document}

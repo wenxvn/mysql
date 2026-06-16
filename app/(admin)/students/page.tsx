@@ -1,8 +1,10 @@
 import { Pencil, Plus } from "lucide-react";
 import { StudentFormFields } from "@/components/entity-forms";
-import { Badge, DatabaseNotice, DeleteButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
+import { Badge, DatabaseNotice, DeleteButton, ExportButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
 import { deleteStudent, saveStudent } from "@/lib/actions";
+import { requireCanView } from "@/lib/auth";
 import { genderText, studentStatusText } from "@/lib/format";
+import { canManage } from "@/lib/permissions";
 import { getStudents } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
 
@@ -11,6 +13,11 @@ type SearchParams = Promise<{ q?: string; page?: string | string[] }>;
 export const dynamic = "force-dynamic";
 
 export default async function StudentsPage({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requireCanView("students");
+  const canCreate = canManage(user, "student", "create");
+  const canUpdate = canManage(user, "student", "update");
+  const canDelete = canManage(user, "student", "delete");
+  const hasRowActions = canUpdate || canDelete;
   const params = await searchParams;
   const result = await safeDb(() => getStudents(params));
 
@@ -28,9 +35,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader title="学生管理" description="支持学生信息新增、编辑、删除、搜索和分页查询。">
-        <FormDialog title="新增学生" triggerLabel="新增学生" action={saveStudent} icon={<Plus className="h-4 w-4" />}>
-          <StudentFormFields />
-        </FormDialog>
+        <ExportButton resource="students" q={data.q} />
+        {canCreate ? (
+          <FormDialog title="新增学生" triggerLabel="新增学生" action={saveStudent} icon={<Plus className="h-4 w-4" />}>
+            <StudentFormFields />
+          </FormDialog>
+        ) : null}
       </PageHeader>
       <div className="grid gap-4 p-4 lg:p-6">
         <div className="grid gap-4 md:grid-cols-3">
@@ -53,7 +63,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Sea
                 <th className="px-3 py-3 font-medium">手机号</th>
                 <th className="px-3 py-3 font-medium">社团数</th>
                 <th className="px-3 py-3 font-medium">状态</th>
-                <th className="px-3 py-3 text-right font-medium">操作</th>
+                {hasRowActions ? <th className="px-3 py-3 text-right font-medium">操作</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -69,14 +79,18 @@ export default async function StudentsPage({ searchParams }: { searchParams: Sea
                   <td className="px-3 py-3">
                     <Badge tone={student.status === "ACTIVE" ? "dark" : "neutral"}>{studentStatusText[student.status]}</Badge>
                   </td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      <FormDialog title="编辑学生" triggerLabel="编辑" action={saveStudent} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
-                        <StudentFormFields student={student} />
-                      </FormDialog>
-                      <DeleteButton id={student.id} action={deleteStudent} />
-                    </div>
-                  </td>
+                  {hasRowActions ? (
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-2">
+                        {canUpdate ? (
+                          <FormDialog title="编辑学生" triggerLabel="编辑" action={saveStudent} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
+                            <StudentFormFields student={student} />
+                          </FormDialog>
+                        ) : null}
+                        {canDelete ? <DeleteButton id={student.id} action={deleteStudent} /> : null}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

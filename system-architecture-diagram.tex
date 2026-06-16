@@ -1,0 +1,138 @@
+\documentclass[border=8pt]{standalone}
+\usepackage[UTF8]{ctex}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,backgrounds}
+
+\pagestyle{empty}
+
+\tikzset{
+  line/.style={line width=0.45pt},
+  role/.style={
+    draw,
+    rectangle,
+    minimum width=1.35cm,
+    minimum height=0.62cm,
+    align=center,
+    font=\small,
+    fill=white
+  },
+  root/.style={
+    role,
+    minimum width=3.10cm,
+    font=\small\bfseries
+  },
+  module/.style={
+    draw,
+    rectangle,
+    minimum width=1.45cm,
+    minimum height=0.58cm,
+    align=center,
+    font=\scriptsize,
+    fill=white
+  },
+  leaf/.style={
+    draw,
+    rectangle,
+    minimum width=0.56cm,
+    minimum height=1.78cm,
+    align=center,
+    font=\scriptsize,
+    fill=white,
+    inner sep=1pt
+  }
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % 顶层系统
+  \node[root] (sys) at (-0.70, 5.85) {高校社团管理系统};
+
+  % 用户角色层
+  \node[role] (admin) at (-7.60, 4.55) {管理员};
+  \node[role] (teacher) at (1.45, 4.55) {教师};
+  \node[role] (student) at (7.40, 4.55) {学生};
+
+  % 管理员模块
+  \node[module] (a1) at (-10.05, 3.25) {基础信息管理};
+  \node[module] (a2) at (-7.10, 3.25) {业务流程管理};
+  \node[module] (a3) at (-4.05, 3.25) {系统分析维护};
+
+  \node[leaf] (a11) at (-11.15, 1.55) {\shortstack{学\\生\\管\\理}};
+  \node[leaf] (a12) at (-10.20, 1.55) {\shortstack{社\\团\\管\\理}};
+  \node[leaf] (a13) at (-9.25, 1.55) {\shortstack{成\\员\\管\\理}};
+
+  \node[leaf] (a21) at (-8.55, 1.55) {\shortstack{申\\请\\审\\核}};
+  \node[leaf] (a22) at (-7.80, 1.55) {\shortstack{活\\动\\管\\理}};
+  \node[leaf] (a23) at (-7.05, 1.55) {\shortstack{报\\名\\管\\理}};
+  \node[leaf] (a24) at (-6.30, 1.55) {\shortstack{经\\费\\管\\理}};
+  \node[leaf] (a25) at (-5.55, 1.55) {\shortstack{公\\告\\管\\理}};
+
+  \node[leaf] (a31) at (-4.80, 1.55) {\shortstack{数\\据\\看\\板}};
+  \node[leaf] (a32) at (-4.05, 1.55) {\shortstack{统\\计\\分\\析}};
+  \node[leaf] (a33) at (-3.30, 1.55) {\shortstack{智\\能\\助\\手}};
+  \node[leaf] (a34) at (-2.55, 1.55) {\shortstack{数\\据\\导\\出}};
+
+  % 教师模块
+  \node[module] (t1) at (0.65, 3.25) {审核处理};
+  \node[module] (t2) at (2.75, 3.25) {查询分析};
+
+  \node[leaf] (t11) at (-0.20, 1.55) {\shortstack{入\\社\\审\\核}};
+  \node[leaf] (t12) at (0.65, 1.55) {\shortstack{报\\名\\审\\核}};
+  \node[leaf] (t13) at (1.50, 1.55) {\shortstack{经\\费\\审\\核}};
+  \node[leaf] (t21) at (2.50, 1.55) {\shortstack{报\\表\\查\\看}};
+  \node[leaf] (t22) at (3.35, 1.55) {\shortstack{运\\营\\预\\警}};
+
+  % 学生模块
+  \node[module] (s1) at (7.40, 3.25) {社团参与};
+
+  \node[leaf] (s11) at (6.40, 1.55) {\shortstack{入\\社\\申\\请}};
+  \node[leaf] (s12) at (7.40, 1.55) {\shortstack{活\\动\\报\\名}};
+  \node[leaf] (s13) at (8.40, 1.55) {\shortstack{公\\告\\查\\看}};
+
+  \begin{pgfonlayer}{background}
+    % 系统到角色
+    \draw[line] (sys.south) -- (-0.70, 5.18) -- (-7.60, 5.18) -- (admin.north);
+    \draw[line] (-0.70, 5.18) -- (1.45, 5.18) -- (teacher.north);
+    \draw[line] (-0.70, 5.18) -- (7.40, 5.18) -- (student.north);
+
+    % 角色到模块
+    \draw[line] (admin.south) -- (-7.60, 3.82) -- (-10.05, 3.82) -- (a1.north);
+    \draw[line] (-7.60, 3.82) -- (a2.north);
+    \draw[line] (-7.60, 3.82) -- (-4.05, 3.82) -- (a3.north);
+
+    \draw[line] (teacher.south) -- (1.45, 3.82) -- (0.65, 3.82) -- (t1.north);
+    \draw[line] (1.45, 3.82) -- (2.75, 3.82) -- (t2.north);
+
+    \draw[line] (student.south) -- (s1.north);
+
+    % 管理员模块到子功能
+    \draw[line] (a1.south) -- (-10.05, 2.63) -- (-11.15, 2.63) -- (a11.north);
+    \draw[line] (-10.05, 2.63) -- (-10.20, 2.63) -- (a12.north);
+    \draw[line] (-10.05, 2.63) -- (-9.25, 2.63) -- (a13.north);
+
+    \draw[line] (a2.south) -- (-7.10, 2.63) -- (-8.55, 2.63) -- (a21.north);
+    \draw[line] (-7.10, 2.63) -- (-7.80, 2.63) -- (a22.north);
+    \draw[line] (-7.10, 2.63) -- (a23.north);
+    \draw[line] (-7.10, 2.63) -- (-6.30, 2.63) -- (a24.north);
+    \draw[line] (-7.10, 2.63) -- (-5.55, 2.63) -- (a25.north);
+
+    \draw[line] (a3.south) -- (-4.05, 2.63) -- (-4.80, 2.63) -- (a31.north);
+    \draw[line] (-4.05, 2.63) -- (a32.north);
+    \draw[line] (-4.05, 2.63) -- (-3.30, 2.63) -- (a33.north);
+    \draw[line] (-4.05, 2.63) -- (-2.55, 2.63) -- (a34.north);
+
+    % 教师模块到子功能
+    \draw[line] (t1.south) -- (0.65, 2.63) -- (-0.20, 2.63) -- (t11.north);
+    \draw[line] (0.65, 2.63) -- (t12.north);
+    \draw[line] (0.65, 2.63) -- (1.50, 2.63) -- (t13.north);
+
+    \draw[line] (t2.south) -- (2.75, 2.63) -- (2.50, 2.63) -- (t21.north);
+    \draw[line] (2.75, 2.63) -- (3.35, 2.63) -- (t22.north);
+
+    % 学生模块到子功能
+    \draw[line] (s1.south) -- (7.40, 2.63) -- (6.40, 2.63) -- (s11.north);
+    \draw[line] (7.40, 2.63) -- (s12.north);
+    \draw[line] (7.40, 2.63) -- (8.40, 2.63) -- (s13.north);
+  \end{pgfonlayer}
+\end{tikzpicture}
+\end{document}

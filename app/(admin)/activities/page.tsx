@@ -1,8 +1,10 @@
 import { Pencil, Plus } from "lucide-react";
-import { ActivityFormFields } from "@/components/entity-forms";
-import { Badge, DatabaseNotice, DeleteButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
+import { ActivityFormFields, DisabledCreateButton } from "@/components/entity-forms";
+import { Badge, DatabaseNotice, DeleteButton, ExportButton, FormDialog, PageHeader, Pagination, SearchBox, StatCard, TableShell } from "@/components/ui";
 import { deleteActivity, saveActivity } from "@/lib/actions";
+import { requireCanView } from "@/lib/auth";
 import { activityStatusText, formatDateTime } from "@/lib/format";
+import { canManage } from "@/lib/permissions";
 import { getActivities, getReferenceData } from "@/lib/queries";
 import { safeDb } from "@/lib/prisma";
 
@@ -11,6 +13,11 @@ type SearchParams = Promise<{ q?: string; page?: string | string[] }>;
 export const dynamic = "force-dynamic";
 
 export default async function ActivitiesPage({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requireCanView("activities");
+  const canCreate = canManage(user, "activity", "create");
+  const canUpdate = canManage(user, "activity", "update");
+  const canDelete = canManage(user, "activity", "delete");
+  const hasRowActions = canUpdate || canDelete;
   const params = await searchParams;
   const result = await safeDb(() => Promise.all([getActivities(params), getReferenceData()]));
 
@@ -24,13 +31,19 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: S
   }
 
   const [data, refs] = result.data;
+  const createBlockedReason = refs.clubs.length === 0 ? "请先新增社团后再新增活动。" : null;
 
   return (
     <>
       <PageHeader title="社团活动管理" description="支持活动发布、容量设置、时间地点维护和活动状态管理。">
-        <FormDialog title="新增活动" triggerLabel="新增活动" action={saveActivity} icon={<Plus className="h-4 w-4" />}>
-          <ActivityFormFields clubs={refs.clubs} />
-        </FormDialog>
+        <ExportButton resource="activities" q={data.q} />
+        {canCreate && createBlockedReason ? (
+          <DisabledCreateButton label="新增活动" reason={createBlockedReason} icon={<Plus className="h-4 w-4" />} />
+        ) : canCreate ? (
+          <FormDialog title="新增活动" triggerLabel="新增活动" action={saveActivity} icon={<Plus className="h-4 w-4" />}>
+            <ActivityFormFields clubs={refs.clubs} />
+          </FormDialog>
+        ) : null}
       </PageHeader>
       <div className="grid gap-4 p-4 lg:p-6">
         <div className="grid gap-4 md:grid-cols-3">
@@ -52,7 +65,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: S
                 <th className="px-3 py-3 font-medium">容量</th>
                 <th className="px-3 py-3 font-medium">报名</th>
                 <th className="px-3 py-3 font-medium">状态</th>
-                <th className="px-3 py-3 text-right font-medium">操作</th>
+                {hasRowActions ? <th className="px-3 py-3 text-right font-medium">操作</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -69,14 +82,18 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: S
                       {activityStatusText[activity.status]}
                     </Badge>
                   </td>
-                  <td className="px-3 py-3">
-                    <div className="flex justify-end gap-2">
-                      <FormDialog title="编辑活动" triggerLabel="编辑" action={saveActivity} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
-                        <ActivityFormFields activity={activity} clubs={refs.clubs} />
-                      </FormDialog>
-                      <DeleteButton id={activity.id} action={deleteActivity} />
-                    </div>
-                  </td>
+                  {hasRowActions ? (
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-2">
+                        {canUpdate ? (
+                          <FormDialog title="编辑活动" triggerLabel="编辑" action={saveActivity} triggerVariant="outline" icon={<Pencil className="h-4 w-4" />}>
+                            <ActivityFormFields activity={activity} clubs={refs.clubs} />
+                          </FormDialog>
+                        ) : null}
+                        {canDelete ? <DeleteButton id={activity.id} action={deleteActivity} /> : null}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

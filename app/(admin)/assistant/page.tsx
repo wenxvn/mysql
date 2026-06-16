@@ -1,14 +1,17 @@
 import { AssistantChat } from "@/components/assistant-chat";
 import { PageHeader } from "@/components/ui";
+import { requireCanView } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function AssistantPage() {
+export default async function AssistantPage() {
+  await requireCanView("assistant");
+
   return (
     <>
       <PageHeader
         title="智能社团助手"
-        description="通过固定工具函数提供安全数据上下文，再调用 MiMo API 生成社团查询、总结和管理建议，不开放任意 SQL 执行。"
+        description="查询社团数据、整理运营总结，并生成管理建议。"
       />
       <AssistantChat />
     </>

@@ -5,12 +5,17 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as LabelPrimitive from "@radix-ui/react-label";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { AlertTriangle, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, Download, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentPropsWithoutRef, ElementRef, FormEvent, ReactNode } from "react";
 import { forwardRef, useState } from "react";
 import { cn } from "@/lib/utils";
+
+type FormActionResult = {
+  ok?: boolean;
+  message?: string;
+};
 
 const buttonVariants = cva(
   "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[4px] border border-transparent px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E4002B] disabled:pointer-events-none disabled:opacity-50",
@@ -248,6 +253,37 @@ export function SearchBox({ q, placeholder }: { q?: string; placeholder: string 
   );
 }
 
+type ExportResource =
+  | "students"
+  | "clubs"
+  | "members"
+  | "applications"
+  | "activities"
+  | "registrations"
+  | "funds"
+  | "announcements";
+
+function exportHref(resource: ExportResource, q?: string) {
+  const params = new URLSearchParams();
+  if (q) {
+    params.set("q", q);
+  }
+
+  const query = params.toString();
+  return `/api/export/${resource}${query ? `?${query}` : ""}`;
+}
+
+export function ExportButton({ resource, q }: { resource: ExportResource; q?: string }) {
+  return (
+    <Button asChild variant="outline">
+      <Link href={exportHref(resource, q)} prefetch={false}>
+        <Download className="h-4 w-4" />
+        导出 CSV
+      </Link>
+    </Button>
+  );
+}
+
 export function Pagination({
   page,
   pageCount,
@@ -291,7 +327,7 @@ export function FormDialog({
 }: {
   title: string;
   triggerLabel: string;
-  action: (formData: FormData) => void | Promise<void>;
+  action: (formData: FormData) => void | FormActionResult | Promise<void | FormActionResult>;
   submitLabel?: string;
   children: ReactNode;
   icon?: ReactNode;
@@ -299,24 +335,37 @@ export function FormDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setErrorMessage(null);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setIsSubmitting(true);
+    setErrorMessage(null);
 
     try {
-      await action(formData);
+      const result = await action(formData);
+      if (result && result.ok === false) {
+        setErrorMessage(result.message ?? "保存失败，请检查输入后重试。");
+        return;
+      }
       setOpen(false);
     } catch (error) {
-      console.error(error);
+      setErrorMessage(error instanceof Error ? error.message : "保存失败，请检查输入后重试。");
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+    <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange}>
       <DialogPrimitive.Trigger asChild>
         <Button variant={triggerVariant}>
           {icon ?? <Plus className="h-4 w-4" />}
@@ -336,6 +385,11 @@ export function FormDialog({
           </div>
           <form onSubmit={handleSubmit} className="grid max-h-[72vh] gap-4 overflow-y-auto p-5">
             {children}
+            {errorMessage ? (
+              <p role="alert" className="rounded-[4px] border border-[#E4002B] bg-[#FFF5F7] px-3 py-2 text-sm text-[#9F001E]">
+                {errorMessage}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2 border-t border-[#D9D9DF] pt-4">
               <DialogPrimitive.Close asChild>
                 <Button type="button" variant="outline" disabled={isSubmitting}>
